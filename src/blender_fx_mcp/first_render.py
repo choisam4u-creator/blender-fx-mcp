@@ -29,6 +29,7 @@ import shutil
 import sys
 import time
 from pathlib import Path
+from typing import Any
 
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
@@ -38,7 +39,7 @@ from .opener import open_line
 
 FAILED = ("실패: ", "Failed: ")  # 0.7.0 까지의 서버는 실패에 isError 없이 이 문장 머리만 붙였다(다른 판 서버를 argv 로 줄 때 대비)
 BEFORE = "first_render_before"
-STEPS = [
+STEPS: list[tuple[str, dict[str, Any]]] = [
     ("snapshot", {"name": BEFORE}),  # 사용자가 하던 장면을 먼저 저장(실패하면 아무것도 바꾸지 않고 멈춘다)
     ("make_demo_building", {}),
     ("destroy", {"target": "Building", "impact": "left", "material": "concrete", "pieces": 80}),
@@ -100,7 +101,7 @@ def progress(i: int, name: str) -> str:
     return f"[{i}/{total}] {name} …" + (" (기다리는 중)" if not en() else " (waiting)")
 
 
-async def call(session: ClientSession, i: int, name: str, args: dict):
+async def call(session: ClientSession, i: int, name: str, args: dict[str, Any]):
     """진행 줄 → 도구 호출 → '이름 (걸린 초): 결과' 줄. (결과, 문장) 을 돌려준다."""
     print(progress(i, name), flush=True)
     start = time.monotonic()

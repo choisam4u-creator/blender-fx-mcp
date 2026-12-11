@@ -35,6 +35,7 @@ src/blender_fx_mcp/
    README 한/영 도구 표에 한 줄씩 넣는다. `uv run python scripts/gen_tool_table.py --draft` 가 도구 설명으로 만든 초안 행을 주고, 인자 없이 돌리면 표와 서버(빠진 도구·`a/b/c` 값 목록)가 어긋난 곳을 알려 준다. 해결법 문서에 절을 더하거나 레시피 오류 문장을 바꿨으면 `uv run python scripts/gen_help_index.py --write` 로 `src/blender_fx_mcp/help_index.py` 를 새로 쓴다. 서버가 이 표로 레시피 오류 끝에 "해결법: …#절" 을 붙인다(표가 낡으면 시험이 실패).
 4. `headless.py` 의 `STEPS` 에 단계를 추가하고, `tests/test_recipes_headless.py` 에 테스트를 넣는다. 결과 이미지가 실제로 달라지는지(픽셀) 확인하는 assert 를 포함한다.
 5. `uvx ruff@0.15.20 check .` 와 `uv run pytest -q` 통과 후 PR. 워크플로(`.github/workflows/`)를 고쳤다면 `scripts/lint.sh` 도: CI lint 잡과 같은 세 검사(ruff·actionlint·zizmor)를 아래 표의 판으로 한 번에 돌린다. actionlint 는 PATH 에 `shellcheck` 가 없으면 `run:` 스크립트 검사를 조용히 건너뛰므로, 스크립트와 CI 모두 판을 고정한 `shellcheck-py` 를 함께 깐다(따로 설치할 것 없음).
+   - 서버 쪽 타입 검사(CI lint 와 같은 명령): `uv run --with mypy==2.4.1 mypy`(설정은 `pyproject.toml` 의 `[tool.mypy]`, 레시피는 빼고).
    - 서버 쪽 커버리지(CI 와 같은 명령): `uv run pytest -q tests --ignore=tests/test_asset_robustness.py --ignore=tests/test_recipe_failure_keeps_scene.py --ignore=tests/test_recipes_fx_extra.py --ignore=tests/test_recipes_headless.py --ignore=tests/test_recipes_v05.py --ignore=tests/test_recipes_v06.py --cov --cov-report=term`.
      블렌더가 있어야 하는 레시피 시험 파일만 `--ignore` 로 빼므로 새 시험 파일은 저절로 CI 에 들어간다. 레시피 시험 파일을 새로 만들면 이 목록과 `ci.yml` 에 함께 더한다.
      레시피는 블렌더 안에서 문자열로 실행돼 잴 수 없으므로 뺀다(`[tool.coverage.run] omit`). CI 는 이 표를 작업 요약에 남긴다.
@@ -89,7 +90,7 @@ Labels:
 - `needs-info` — waiting for repro info (doctor output, Blender version, tool and arguments); may be closed after 30 days
   without a reply ([SUPPORT.md](SUPPORT.md)).
 
-Always run `uvx ruff@0.15.20 check .` and the check command before opening a PR; after editing `.github/workflows/`, also `scripts/lint.sh`, which runs the CI lint job's three checks (ruff, actionlint, zizmor) at the versions in the table below. actionlint silently skips `run:` scripts without `shellcheck` on PATH, so both the script and CI install the pinned `shellcheck-py` alongside it (nothing else to install).
+Always run `uvx ruff@0.15.20 check .`, `uv run --with mypy==2.4.1 mypy` (server type check, settings in `[tool.mypy]`) and the check command before opening a PR; after editing `.github/workflows/`, also `scripts/lint.sh`, which runs the CI lint job's three checks (ruff, actionlint, zizmor) at the versions in the table below. actionlint silently skips `run:` scripts without `shellcheck` on PATH, so both the script and CI install the pinned `shellcheck-py` alongside it (nothing else to install).
 
 ## 규칙
 
@@ -103,8 +104,8 @@ Always run `uvx ruff@0.15.20 check .` and the check command before opening a PR;
 
 ## 판을 고정한 도구 / Pinned tools
 
-`uvx` 로 부르는 검사 도구는 `uv.lock` 밖이라 dependabot 이 올려 주지 않습니다. 판은 이 표 한 곳에 모으고, 워크플로·문서의 `도구@판` 이 표와 같은지 `tests/test_pinned_tools.py` 가 확인합니다.
-Tools run through `uvx` live outside `uv.lock`, so dependabot never bumps them. Their versions live in this one table; `tests/test_pinned_tools.py` checks that every `tool@version` in workflows and docs matches it.
+`uvx`·`uv run --with` 로 부르는 검사 도구는 `uv.lock` 밖이라 dependabot 이 올려 주지 않습니다. 판은 이 표 한 곳에 모으고, 워크플로·문서의 `도구@판` 이 표와 같은지 `tests/test_pinned_tools.py` 가 확인합니다.
+Tools run through `uvx` or `uv run --with` live outside `uv.lock`, so dependabot never bumps them. Their versions live in this one table; `tests/test_pinned_tools.py` checks that every `tool@version` in workflows and docs matches it.
 
 | 도구 / Tool | 판 / Version | 쓰는 곳 / Used in |
 |---|---|---|
@@ -113,6 +114,7 @@ Tools run through `uvx` live outside `uv.lock`, so dependabot never bumps them. 
 | shellcheck-py | 0.11.0.1 | CI `lint` (actionlint 의 `run:` 검사 / shell checks in `run:`), `scripts/lint.sh` |
 | zizmor | 1.30.1 | CI `lint` (워크플로 보안 / workflow security) |
 | twine | 7.0.0 | CI `build`, `release.yml` |
+| mypy | 2.4.1 | CI `lint` (`uv run --with`, 서버 타입 검사 / server type check) |
 
 분기마다(1·4·7·10월 첫 주) 각 도구의 최신 판을 확인해(`uvx pip index versions <도구>` 또는 PyPI) 표와 `.github/workflows/`·문서의 판을 한 번에 올리고, `uv run pytest -q tests/test_pinned_tools.py` 와 CI lint 가 초록인지 봅니다.
 Once a quarter (first week of Jan/Apr/Jul/Oct), check each tool's latest release, bump the table, workflows and docs together, and make sure `tests/test_pinned_tools.py` and the CI lint job stay green.

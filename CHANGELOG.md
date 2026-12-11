@@ -43,6 +43,7 @@
 - The release workflow checks the tag through `release_check.py --tag`, so the rule lives in one place and is tested; CI lints every workflow with a pinned actionlint.
 - A Blender test fails every recipe once with a representative bad argument and compares the scene before and after; tests keep every
   server-side error telling the next step in Korean and English, and tool and argument names in the docs real.
+  CI type-checks the server code with a pinned mypy (`uv run --with mypy==2.4.1 mypy`); the last type errors are fixed.
 - Maintainer scripts: `release_notes.py vX.Y.Z` prints a CHANGELOG section as GitHub release notes (`--draft` for an unreleased one),
   and `release_check.py --tag vX.Y.Z` checks a tag before it is pushed, with the same rule the release workflow uses.
   `release_check.py` also checks that the help-link table is current and that `scripts/lint.sh --print` matches the CI lint steps.
@@ -161,6 +162,8 @@
 - `scripts/release_notes.py vX.Y.Z`: CHANGELOG 의 그 절을 GitHub 릴리스 본문으로(영어 요약 먼저, 절 맨 앞 관리자 메모는 빼고, 끝에 PyPI 주소).
   없는 판·미출시 판은 종료 코드 1. 출시 절차 8단계가 손 복사 대신 이 명령을 쓴다(자동 게시는 하지 않음)
   `--draft` 면 미출시 절도 맨 위에 초안 표시를 달아(PyPI 설치 줄 없이) 미리 보여 준다
+- CI lint 에 서버 쪽 타입 검사(mypy 2.4.1, 판은 CONTRIBUTING 표, 설정은 `pyproject.toml` 의 `[tool.mypy]`, 레시피 제외). 남은 타입 오류 고침:
+  `disk.py` 경로 인자 타입, `headless.py`·`first_render.py` 의 단계 표 타입, `FxServer.add_tool` 이 상위 클래스와 같은 인자를 받게
 - doctor "새 판" 선택 줄: PyPI 에 설치된 판보다 새 판이 있으면 `uv cache clean blender-fx-mcp` 뒤 클라이언트 재시작을 안내(pip 면 `pip install -U`).
   2초 제한, 네트워크가 없거나 `BLENDER_FX_NO_UPDATE_CHECK=1` 이면 줄 없이 건너뜀. MCP `doctor` 도구에서는 묻지 않음
 - `scripts/release_check.py --tag v0.8.0`: 밀 태그가 `v` + pyproject 판인지 본다. `v` 가 빠졌거나 판이 다르면 고칠 곳과

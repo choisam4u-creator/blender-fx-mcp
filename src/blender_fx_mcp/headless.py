@@ -15,6 +15,7 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from typing import Any
 
 from .server import build_code, out_root, parse_results
 
@@ -24,7 +25,7 @@ CANDIDATES = [
     "/usr/bin/blender",
 ]
 
-STEPS = {
+STEPS: dict[str, tuple[str, dict[str, Any]]] = {
     "demo": ("demo_scene", {}),
     "demo-windows": ("demo_scene", {"style": "windows", "ground": "asphalt"}),
     "ground": ("set_ground", {"material": "grass"}),
