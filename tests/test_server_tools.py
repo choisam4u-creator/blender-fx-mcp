@@ -4,11 +4,11 @@ import os
 import re
 
 import pytest
+from conftest import fail_text, tool_text
+from mcp.server.mcpserver import Image
 
 from blender_fx_mcp import server
 from blender_fx_mcp.bridge import BlenderError
-from mcp.server.mcpserver import Image
-from conftest import tool_text
 
 HANGUL = re.compile(r"[가-힣]")
 
@@ -232,7 +232,7 @@ def test_render_failure_after_recipe_success_is_reported(monkeypatch, tmp_path):
         return {"ok": True, **RESULTS[recipe]}
 
     monkeypatch.setattr(server, "run_recipe", run)
-    assert server.ocean() == "Failed: GPU lost"
+    assert fail_text(server.ocean()) == "Failed: GPU lost"
 
 
 def test_list_snapshots_lists_files(monkeypatch, tmp_path):
@@ -257,7 +257,7 @@ def test_tool_failure_message(monkeypatch, tmp_path, name, lang):
         raise BlenderError("connection refused")
 
     monkeypatch.setattr(server, "run_recipe", run)
-    text = _text(CALLS[name]())
+    text = fail_text(CALLS[name]())  # 문장만이 아니라 isError 도 붙어야 클라이언트·AI 가 실패로 안다
     assert text == ("실패: connection refused" if lang == "ko" else "Failed: connection refused"), text
 
 
@@ -272,7 +272,7 @@ def test_ping_blender(monkeypatch, lang, ok, bad):
         raise BlenderError("no receiver")
 
     monkeypatch.setattr(server.bridge, "ping", down)
-    assert server.ping_blender() == f"{bad}no receiver"
+    assert fail_text(server.ping_blender()) == f"{bad}no receiver"
 
 
 def test_doctor_tool_returns_report(monkeypatch):
@@ -319,7 +319,7 @@ def test_restore_unknown_name_keeps_before_restore(fake, monkeypatch, tmp_path, 
     """이름이 틀리면 블렌더에 아무것도 보내지 않는다: 자동 저장이 지난 before_restore 를 덮어쓰지 않게. 비슷한 이름을 알려 준다."""
     monkeypatch.setenv("BLENDER_FX_LANG", lang)
     _snapshots(tmp_path, "before_fire", "before_restore")
-    text = server.restore("before_fier")
+    text = fail_text(server.restore("before_fier"))
     assert fake == [], fake
     assert text.startswith("실패: " if lang == "ko" else "Failed: "), text
     assert "before_fire" in text and "list_snapshots" in text, text
@@ -329,7 +329,8 @@ def test_restore_without_snapshots_says_save_first(monkeypatch, tmp_path):
     monkeypatch.setenv("BLENDER_FX_OUT", str(tmp_path))
     monkeypatch.setenv("BLENDER_FX_LANG", "en")
     monkeypatch.setattr(server, "run_recipe", lambda *a, **k: pytest.fail("블렌더로 보내면 안 됨"))
-    assert "no snapshots yet" in server.restore("x") and "snapshot first" in server.restore("x")
+    text = fail_text(server.restore("x"))
+    assert "no snapshots yet" in text and "snapshot first" in text
 
 
 def test_restore_remote_blender_skips_local_check(fake, monkeypatch, tmp_path):
@@ -348,7 +349,7 @@ def test_restore_remote_missing_name_keeps_before_restore(fake, monkeypatch, ans
     monkeypatch.setenv("BLENDER_FX_HOST", "studio-mac.local")
     monkeypatch.setenv("BLENDER_FX_LANG", "en")
     monkeypatch.setattr(server.bridge, "run_python", lambda code, timeout=None: answer)
-    text = server.restore("typo_name")
+    text = fail_text(server.restore("typo_name"))
     assert fake == [] and text.startswith("Failed: ") and "no snapshot 'typo_name'" in text and "untouched" in text
 
 
@@ -359,7 +360,7 @@ def test_restore_remote_query_failure_is_reported(fake, monkeypatch):
         raise BlenderError("down")
 
     monkeypatch.setattr(server.bridge, "run_python", down)
-    assert server.restore("x").endswith("down") and fake == []
+    assert fail_text(server.restore("x")).endswith("down") and fake == []
 
 
 def test_restore_before_restore_swaps_instead_of_losing_it(fake, monkeypatch, tmp_path):
@@ -380,14 +381,14 @@ def test_restore_before_restore_swaps_instead_of_losing_it(fake, monkeypatch, tm
 def test_restore_before_restore_refused_for_remote_blender(fake, monkeypatch, tmp_path):
     monkeypatch.setenv("BLENDER_FX_HOST", "studio-mac.local")
     monkeypatch.setenv("BLENDER_FX_LANG", "en")
-    text = server.restore("before_restore")
+    text = fail_text(server.restore("before_restore"))
     assert fake == [] and text.startswith("Failed: ") and "remote Blender" in text
 
 
 @pytest.mark.parametrize("name", ["before_restore", "before restore"])
 def test_snapshot_reserves_before_restore(fake, monkeypatch, name):
     monkeypatch.setenv("BLENDER_FX_LANG", "en")
-    text = server.snapshot(name)
+    text = fail_text(server.snapshot(name))
     assert fake == [] and text.startswith("Failed: ") and "another name" in text
 
 

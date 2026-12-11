@@ -4,8 +4,8 @@ import socket
 import threading
 
 import pytest
+from conftest import fail_text, tool_text
 
-from conftest import tool_text
 from blender_fx_mcp import bridge, server
 from blender_fx_mcp.bridge import BlenderError
 
@@ -92,7 +92,7 @@ def test_build_code_unknown_recipe():
 # ---------- 도구 → 파라미터 변환 ----------
 
 def test_destroy_sentinels_become_preset(calls):
-    out = server.destroy("Building")
+    out = fail_text(server.destroy("Building"))
     assert out.startswith("실패: 멈춤")
     recipe, p = calls[0]
     assert recipe == "destroy"
@@ -147,7 +147,7 @@ def test_snapshot_name_is_sanitized(calls, tmp_path):
 def test_restore_reports_auto_save_failure(calls, tmp_path):
     (tmp_path / "snapshots").mkdir(exist_ok=True)
     (tmp_path / "snapshots" / "before.blend").write_bytes(b"x")
-    out = server.restore("before")
+    out = fail_text(server.restore("before"))
     # 자동 저장(snapshot) 시도 후 restore 시도, 둘 다 실패 → restore 실패만 보고
     assert [c[0] for c in calls] == ["snapshot", "restore"]
     assert out.startswith("실패:")
@@ -304,7 +304,7 @@ def test_bad_env_number_gives_one_clear_error(monkeypatch, name, value):
     with pytest.raises(BlenderError) as ei:
         bridge.send_command("ping")
     assert f"{name}={value!r} is not valid" in str(ei.value)
-    out = server.list_objects()  # 도구는 예외 대신 실패 문장
+    out = fail_text(server.list_objects())  # 도구는 예외 대신 실패 결과(isError)
     assert out.startswith("Failed: ") and name in out
     assert bridge.port() in (bridge.DEFAULT_PORT,) or name != "BLENDER_FX_PORT"  # 화면 표시는 기본값으로 버팀
     assert bridge.default_timeout() == 600.0 or name != "BLENDER_FX_TIMEOUT"

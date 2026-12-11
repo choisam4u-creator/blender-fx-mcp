@@ -4,6 +4,7 @@ import ast
 from pathlib import Path
 
 import pytest
+from conftest import fail_text
 
 from blender_fx_mcp import bridge, server
 
@@ -87,19 +88,19 @@ def no_blender(monkeypatch):
 ])
 def test_typo_is_caught_before_blender_with_suggestion(no_blender, monkeypatch, lang, expect):
     monkeypatch.setenv("BLENDER_FX_LANG", lang)
-    out = server.destroy(target="Building", material="concret")
+    out = fail_text(server.destroy(target="Building", material="concret"))
     assert expect in out
     assert ("혹시 'concrete' 인가요?" if lang == "ko" else "Did you mean 'concrete'?") in out
 
 
 def test_case_and_space_still_suggest(no_blender, monkeypatch):
     monkeypatch.setenv("BLENDER_FX_LANG", "en")
-    assert "Did you mean 'honey'?" in server.water(liquid=" Honey")
+    assert "Did you mean 'honey'?" in fail_text(server.water(liquid=" Honey"))
 
 
 def test_no_suggestion_when_nothing_is_close(no_blender, monkeypatch):
     monkeypatch.setenv("BLENDER_FX_LANG", "en")
-    out = server.particles(kind="zzzz")
+    out = fail_text(server.particles(kind="zzzz"))
     assert "Choose one of: rain / snow / sparks / ash." in out and "Did you mean" not in out
 
 
@@ -118,7 +119,7 @@ def test_each_tool_checks_before_blender(no_blender, monkeypatch, tmp_path, call
     monkeypatch.setenv("BLENDER_FX_OUT", str(tmp_path))
     monkeypatch.setenv("BLENDER_FX_LANG", "ko")
     out = call()
-    out = out if isinstance(out, str) else out[0]
+    out = fail_text(out)
     assert out.startswith("실패: ") and "가능한 값" in out
 
 

@@ -36,7 +36,7 @@ from mcp.client.stdio import stdio_client
 from . import bridge
 from .opener import open_line
 
-FAILED = ("실패: ", "Failed: ")  # 서버 도구가 실패하면 돌려주는 문장 머리
+FAILED = ("실패: ", "Failed: ")  # 0.7.0 까지의 서버는 실패에 isError 없이 이 문장 머리만 붙였다(다른 판 서버를 argv 로 줄 때 대비)
 BEFORE = "first_render_before"
 STEPS = [
     ("snapshot", {"name": BEFORE}),  # 사용자가 하던 장면을 먼저 저장(실패하면 아무것도 바꾸지 않고 멈춘다)
@@ -114,8 +114,8 @@ async def run(params: StdioServerParameters) -> int:
     async with stdio_client(params) as (read, write):
         async with ClientSession(read, write) as session:
             await session.initialize()
-            _, ping = await call(session, 1, "ping_blender", {})
-            if ping.startswith(FAILED):
+            pinged, ping = await call(session, 1, "ping_blender", {})
+            if pinged.is_error or ping.startswith(FAILED):
                 # 연결 실패 문장에 원인별 다음 한 단계가 들어 있다. 더 자세한 점검은 doctor
                 print("다음 할 일: 위 안내대로 한 뒤 다시 돌리세요. 전체 점검: uv run blender-fx-doctor" if not en() else
                       "Next: follow the step above and run this again. Full check: uv run blender-fx-doctor")

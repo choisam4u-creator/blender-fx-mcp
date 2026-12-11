@@ -4,6 +4,7 @@ import re
 from pathlib import Path
 
 import pytest
+from conftest import fail_text
 
 from blender_fx_mcp import __version__, bridge, doctor
 
@@ -598,7 +599,7 @@ def test_last_failure_quiet_when_broken_and_record_never_raises(monkeypatch, tmp
     def broken():
         raise OSError("read-only")
     monkeypatch.setattr(server, "out_root", broken)
-    assert server._fail(bridge.BlenderError("Something odd.")).endswith("Something odd.")   # 못 써도 결과는 그대로
+    assert fail_text(server._fail(bridge.BlenderError("Something odd."))).endswith("Something odd.")   # 못 써도 결과는 그대로
 
 
 def test_issue_and_json_are_exclusive(capsys):

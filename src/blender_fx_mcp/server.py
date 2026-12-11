@@ -505,14 +505,17 @@ def help_link(error: str) -> str:
 LAST_ERROR = "last_error.txt"  # 출력 폴더에 남기는 마지막 실패(blender-fx-doctor --issue 가 읽어 신고에 붙인다)
 
 
-def _fail(e: Exception) -> str:
-    """도구 실패 문장. 서버 쪽 오류(스냅샷 없음·예약 이름·FX_RESULT 없음 등)에도 첫 줄 끝에 해결법 링크를 붙인다(이미 있으면 그대로).
+def _fail(e: Exception) -> CallToolResult:
+    """도구 실패 결과. 문장에 isError 를 붙여 돌려준다: 클라이언트와 AI 가 문장 머리("실패:")를 읽지 않고도 실패로 안다(MCP 규약).
+    서버 쪽 오류(스냅샷 없음·예약 이름·FX_RESULT 없음 등)에도 첫 줄 끝에 해결법 링크를 붙인다(이미 있으면 그대로).
     도구 이름(부른 함수)과 첫 줄을 출력 폴더 last_error.txt 에 남겨, 신고할 때 오류 문장을 따로 복사하지 않아도 되게 한다."""
     msg = str(e)
     first, sep, rest = msg.partition("\n")
     msg = first + help_link(msg) + sep + rest
-    _record_failure(inspect.currentframe().f_back.f_code.co_name, first)
-    return t(f"실패: {msg}", f"Failed: {msg}")
+    caller = inspect.currentframe()
+    caller = caller.f_back if caller else None
+    _record_failure(caller.f_code.co_name if caller else "?", first)
+    return CallToolResult(content=[TextContent(type="text", text=t(f"실패: {msg}", f"Failed: {msg}"))], is_error=True)
 
 
 def _record_failure(tool: str, first_line: str) -> None:
@@ -526,7 +529,7 @@ def _record_failure(tool: str, first_line: str) -> None:
 
 def _with_data(text: str, data: dict) -> CallToolResult:
     """문장(content)과 같은 내용을 구조화 값(structured_content)으로도 준다. AI 가 문장을 다시 파싱하지 않고 이름·크기를 집는다.
-    실패는 다른 도구처럼 문장(str)만 돌려준다."""
+    실패는 다른 도구처럼 _fail 의 isError 결과(구조화 값 없음)를 돌려준다."""
     return CallToolResult(content=[TextContent(type="text", text=text)], structured_content=data)
 
 
@@ -582,7 +585,7 @@ def doctor() -> CallToolResult:
 
 
 @mcp.tool(annotations=READ_ONLY)
-def ping_blender() -> str:
+def ping_blender() -> str | CallToolResult:
     """Check the socket connection to Blender and show its version.
     블렌더 수신기와 연결되는지 확인하고 블렌더 판을 보여 준다(시험한 판이 아니면 경고)."""
     try:
@@ -702,7 +705,7 @@ def _unit_hint(size_m: list) -> str:
 
 
 @mcp.tool(annotations=DESTRUCTIVE)
-def export_model(path: str, names: list[str] | None = None, bake_physics: bool = False) -> str:
+def export_model(path: str, names: list[str] | None = None, bake_physics: bool = False) -> str | CallToolResult:
     """Export to glb/gltf/fbx/obj, or .abc (Alembic) which also carries the animated water surface.
     장면을 내보낸다. .abc 로 하면 물 표면과 조각 움직임이 프레임마다 구워져 다른 프로그램에서 그대로 보인다.
     bake_physics=True 면 조각 물리를 키프레임으로 굽는다(되돌릴 수 없으니 먼저 snapshot).
@@ -1055,7 +1058,7 @@ def particles(kind: str = "snow", target: str = "", at: list[float] | None = Non
 
 
 @mcp.tool(annotations=SETTING)
-def wind(direction_deg: float = 90.0, strength: float = 3.0, turbulence: float = 0.0) -> str:
+def wind(direction_deg: float = 90.0, strength: float = 3.0, turbulence: float = 0.0) -> str | CallToolResult:
     """Wind force that pushes particles, cloth and smoke.
     바람. direction_deg 0=+Y 쪽, 90=+X 쪽. strength 1 산들 / 3 보통 / 8 강풍. turbulence 흔들림(0~3)."""
     try:
@@ -1134,7 +1137,7 @@ def camera(preset: str = "medium", target: str = "", distance_factor: float = 0.
 
 
 @mcp.tool(annotations=ADDITIVE)
-def camera_shake(frame: int = 12, strength: float = 0.3, duration: int = 20, seed: int = 1) -> str:
+def camera_shake(frame: int = 12, strength: float = 0.3, duration: int = 20, seed: int = 1) -> str | CallToolResult:
     """Shake the camera at an impact, settling down over time.
     카메라 흔들림. strength m 단위(0.1 살짝, 0.3 보통, 0.8 강하게)."""
     try:
@@ -1164,7 +1167,7 @@ def set_look(preset: str = "day", sun_strength: float = 1.0, sky: str = "flat", 
 
 @mcp.tool(annotations=SETTING)
 def set_timing(frame_start: int = 0, frame_end: int = 0, fps: int = 0, slow_from: int = 0, slow_to: int = 0,
-               slow_factor: float = 0.25, global_slow: float = 0.0) -> str:
+               slow_factor: float = 0.25, global_slow: float = 0.0) -> str | CallToolResult:
     """Frame range, fps and slow motion.
     프레임 범위·fps·슬로모션. 0 은 '그대로'.
     slow_from~slow_to 구간 슬로모션은 리지드바디·연기·물에만 걸린다(파티클 제외).
@@ -1207,7 +1210,7 @@ def _length(first: int, last: int, fps: int) -> str:
 
 @mcp.tool(annotations=SETTING)
 def set_physics(gravity: float = -1.0, gravity_deg: float = 0.0, substeps: int = 0, solver_iterations: int = 0,
-                speed: float = -1.0, fps: int = 0, rebake: bool = True) -> str:
+                speed: float = -1.0, fps: int = 0, rebake: bool = True) -> str | CallToolResult:
     """Global physics: gravity strength and tilt, simulation accuracy, playback speed.
     물리 전역 설정. gravity 9.81 이 지구, 1.62 가 달, 0 이면 무중력.
     gravity_deg 는 중력을 기울이는 각도. substeps/solver_iterations 를 올리면 정확해지고 느려진다.
@@ -1230,7 +1233,7 @@ def set_physics(gravity: float = -1.0, gravity_deg: float = 0.0, substeps: int =
 @mcp.tool(annotations=SETTING)
 def set_render(samples: int = 0, motion_blur: bool | None = None, shutter: float = 0.5, width: int = 0,
                height: int = 0, exposure: float | None = None, view_transform: str = "", look: str = "",
-               fps: int = 0, transparent_background: bool | None = None) -> str:
+               fps: int = 0, transparent_background: bool | None = None) -> str | CallToolResult:
     """Render quality: samples, motion blur, resolution, exposure and film look.
     렌더 설정. samples 높을수록 깨끗하고 느림. motion_blur 는 빠른 물체를 흐리게(영화 느낌).
     view_transform/look 은 필름 룩(예: "AgX", "High Contrast"). transparent_background 는 배경 빼기."""
@@ -1250,7 +1253,7 @@ def set_render(samples: int = 0, motion_blur: bool | None = None, shutter: float
 # ---------- 저장·되돌리기 ----------
 
 @mcp.tool(annotations=DESTRUCTIVE)
-def snapshot(name: str = "") -> str:
+def snapshot(name: str = "") -> str | CallToolResult:
     """Save the current scene as a snapshot you can go back to.
     지금 장면을 저장한다. 되돌리고 싶을 수 있는 작업 전에 부른다."""
     label = re.sub(r"[^\w\-]+", "_", name)[:40] or time.strftime("%Y%m%d-%H%M%S")
@@ -1300,7 +1303,7 @@ SNAPSHOT_KEEP = disk.SNAPSHOT_KEEP  # clear_snapshots 가 기본으로 남기는
 
 
 @mcp.tool(annotations=DESTRUCTIVE)
-def clear_snapshots(keep: int = SNAPSHOT_KEEP) -> str:
+def clear_snapshots(keep: int = SNAPSHOT_KEEP) -> str | CallToolResult:
     """Delete old snapshots, keeping the newest `keep` ones. before_restore (the undo point of restore) is always kept.
     오래된 스냅샷부터 지우고 최근 keep 개를 남긴다. restore 의 되돌릴 곳(before_restore)은 늘 남긴다."""
     if isinstance(keep, bool) or not isinstance(keep, int) or not 0 <= keep <= 1000:
@@ -1342,7 +1345,7 @@ def _missing_snapshot(label: str) -> str:
 
 
 @mcp.tool(annotations=DESTRUCTIVE)
-def restore(name: str) -> str:
+def restore(name: str) -> str | CallToolResult:
     """Go back to a snapshot. The current scene is auto-saved as "before_restore" first, so this is undoable.
     스냅샷으로 되돌린다. 되돌리기 직전 상태가 before_restore 로 자동 저장되므로 되돌리기도 되돌릴 수 있다."""
     label = re.sub(r"[^\w\-]+", "_", name)[:40]
@@ -1397,7 +1400,7 @@ def restore(name: str) -> str:
 
 
 @mcp.tool(annotations=ADDITIVE)
-def save_blend(name: str = "fx_scene") -> str:
+def save_blend(name: str = "fx_scene") -> str | CallToolResult:
     """Save the scene as a .blend file you can open in Blender yourself.
     현재 장면을 .blend 로 저장한다."""
     try:
@@ -1435,7 +1438,7 @@ def render_preview(frame_count: int = 5, quality: str = "preview", width: int = 
 
 @mcp.tool(annotations=ADDITIVE)
 def render_video(quality: str = "smoke", width: int = 0, height: int = 0, fps: int = 0,
-                 frame_start: int = 0, frame_end: int = 0, name: str = "") -> str:
+                 frame_start: int = 0, frame_end: int = 0, name: str = "") -> str | CallToolResult:
     """Render the whole scene to an mp4 video.
     장면 전체를 mp4 로 렌더한다. 72프레임 720p 기준 1~3분.
     width/height 0 이면 set_render 로 정한 크기, 정한 적 없으면 1280×720. quality=final 은 set_render 의 samples 를 따른다.
@@ -1459,7 +1462,7 @@ def render_video(quality: str = "smoke", width: int = 0, height: int = 0, fps: i
 
 
 @mcp.tool(annotations=DESTRUCTIVE)
-def clear_caches() -> str:
+def clear_caches() -> str | CallToolResult:
     """Clear baked caches and free disk space.
     구운 캐시와 캐시 폴더를 비운다. 다음 도구 호출 때 다시 굽는다."""
     try:
@@ -1492,7 +1495,7 @@ def _free_space_note() -> str:
 
 
 @mcp.tool(annotations=DESTRUCTIVE)
-def reset_destroy(target: str = "") -> str:
+def reset_destroy(target: str = "") -> str | CallToolResult:
     """Remove everything this toolbox created and bring the originals back.
     이 도구가 만든 것(조각·먼지·연기·물·파티클·바다·깃발·접착)을 지우고 원본을 되살린다."""
     try:
