@@ -1,4 +1,5 @@
 # 저장소 안내 파일(이슈 양식 등) 점검. 블렌더 없이 돈다.
+import collections
 import os
 import re
 import shutil
@@ -323,10 +324,12 @@ JOB_WRITE_PERMISSIONS = {
     "stale.yml": {"issues: write"},
     "scorecard.yml": {"security-events: write", "id-token: write"},
     "greet.yml": {"issues: write", "pull-requests: write"},
-    # PyPI 신뢰 게시(OIDC)는 publish 잡에만, 릴리스 초안은 release-draft 잡에만
+    # PyPI 신뢰 게시(OIDC)는 publish 잡에만, 빌드 출처 증명은 attest 잡에만, 릴리스 초안은 release-draft 잡에만
     # — test_release_workflow_publish_only_uploads_artifact 가 잡 단위로 본다
-    "release.yml": {"id-token: write", "contents: write"},
+    "release.yml": {"id-token: write", "contents: write", "attestations: write"},
 }
+# 같은 쓰기 권한을 여러 잡이 따로 받는 수(그 밖은 한 번만): release.yml 의 OIDC 는 publish(PyPI)와 attest(증명 서명)
+JOB_WRITE_REPEATS = {"release.yml": {"id-token: write": 2}}
 
 
 @pytest.mark.parametrize("path", sorted((ROOT / ".github" / "workflows").glob("*.yml")), ids=lambda p: p.name)
@@ -339,7 +342,8 @@ def test_workflow_top_level_permissions_read_only(path):
     assert "contents: read" in m.group(1) and "write" not in m.group(1)
     allowed = JOB_WRITE_PERMISSIONS.get(path.name, set())
     writes = re.findall(r"^\s+([\w-]+: write)$", text, re.M)
-    assert set(writes) == allowed and len(writes) == len(allowed), f"{path.name}: 허용 밖 write 권한 {writes}"
+    want = collections.Counter(dict.fromkeys(allowed, 1)) | collections.Counter(JOB_WRITE_REPEATS.get(path.name, {}))
+    assert collections.Counter(writes) == want, f"{path.name}: 허용 밖 write 권한 {writes}"
     assert text.count("write") == len(writes), f"{path.name}: permissions 밖에 write 가 있음"
     blocks = re.findall(r"^    permissions:\n((?:      .*\n)+)", text, re.M)
     for perm in writes:  # 쓰기 권한은 작업 안 permissions 블록에만(작업이 여럿이면 그중 하나)
@@ -406,7 +410,7 @@ def test_release_workflow_publish_only_uploads_artifact():
     on = re.search(r"^on:\n((?:[ \t]+.*\n)+)", text, re.M).group(1)
     assert re.fullmatch(r'  push:\n    tags: \["v\*"\]\n', on), f"진입점은 tag push 'v*' 만: {on!r}"
     jobs = _job_bodies(text)
-    assert set(jobs) == {"build", "publish", "release-draft"}, sorted(jobs)
+    assert set(jobs) == {"build", "publish", "attest", "release-draft"}, sorted(jobs)
 
     build = jobs["build"]
     assert re.search(r"^    permissions:\n      contents: read\n    steps:", build, re.M), "build 권한은 contents: read 만"
@@ -428,17 +432,28 @@ def test_release_workflow_publish_only_uploads_artifact():
     assert uses == ["actions/download-artifact", "pypa/gh-action-pypi-publish"], uses
     assert "run:" not in publish and "checkout" not in publish, "publish 는 저장소 코드를 받거나 실행하지 않는다"
 
-    # 릴리스 초안: 게시 뒤, contents: write 하나만, 저장소 코드 없이 build 의 노트·파일로 초안(--draft)만
+    # 빌드 출처 증명: build 의 파일만 내려받아 서명(OIDC + 증명 쓰기)하고, 서명 묶음을 릴리스용 artifact 로
+    attest = jobs["attest"]
+    assert "    needs: build\n" in attest and "environment:" not in attest
+    m = re.search(r"^    permissions:\n((?:      .*\n)+)", attest, re.M)
+    assert m and m.group(1) == "      contents: read\n      id-token: write\n      attestations: write\n", m and m.group(1)
+    uses = re.findall(r"uses: ([\w-]+/[\w-]+)@", attest)
+    assert uses == ["actions/download-artifact", "actions/attest-build-provenance", "actions/upload-artifact"], uses
+    assert "subject-path: dist/*\n" in attest and "checkout" not in attest and "uv " not in attest
+    assert ".intoto.jsonl" in attest and "${{" not in attest.split("run: |", 1)[1], "run 에 표현식 대신 환경 변수"
+    assert re.findall(r"name: ([\w-]+)\n          path: ([\w/]+)", attest) == [("dist", "dist/"), ("provenance", "provenance/")]
+
+    # 릴리스 초안: 게시·증명 뒤, contents: write 하나만, 저장소 코드 없이 build 의 노트·파일과 서명 묶음으로 초안(--draft)만
     draft = jobs["release-draft"]
-    assert "    needs: publish\n" in draft and "environment:" not in draft
+    assert "    needs: [publish, attest]\n" in draft and "environment:" not in draft
     m = re.search(r"^    permissions:\n((?:      .*\n)+)", draft, re.M)
     assert m and m.group(1) == "      contents: write\n", "release-draft 권한은 contents: write 하나만"
     uses = re.findall(r"uses: ([\w-]+/[\w-]+)@", draft)
-    assert uses == ["actions/download-artifact", "actions/download-artifact"], uses
+    assert uses == ["actions/download-artifact"] * 3, uses
     assert "checkout" not in draft and "uv " not in draft and "python" not in draft, "release-draft 는 저장소 코드를 받거나 실행하지 않는다"
     run = draft.split("run: >-\n", 1)[1]
     assert "gh release create" in run and "--draft" in run and "--verify-tag" in run and "${{" not in run
-    assert "--notes-file notes/notes.md" in run
+    assert "--notes-file notes/notes.md" in run and " dist/* provenance/*" in run
     assert "    permissions:\n      contents: read\n" in build and "contents: write" not in build + publish
 
 

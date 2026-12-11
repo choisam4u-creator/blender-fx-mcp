@@ -47,6 +47,7 @@
   `release_check.py` also checks that the help-link table is current and that `scripts/lint.sh --print` matches the CI lint steps.
   After PyPI publishing, the release workflow opens a draft GitHub release with these notes and the packages (only that job can create releases; a person publishes it).
   SECURITY and SUPPORT list 0.7.x (the latest on PyPI) as supported until 0.8.0 ships; `release_check.py` asks to trim them to the new series once the release is dated.
+  Releases now carry signed build provenance for the wheel and sdist (`gh attestation verify <file> --repo choisam4u-creator/blender-fx-mcp`; bundle attached as `.intoto.jsonl`).
 - Security: the indirect dependency `opentelemetry-api` is raised to 1.46.1 (GHSA-mf5v-w3w3-f6cg); the weekly `pip-audit` job is green again.
 
 *Docs*
@@ -158,6 +159,8 @@
 - `scripts/release_notes.py vX.Y.Z`: CHANGELOG 의 그 절을 GitHub 릴리스 본문으로(영어 요약 먼저, 절 맨 앞 관리자 메모는 빼고, 끝에 PyPI 주소).
   없는 판·미출시 판은 종료 코드 1. 출시 절차 8단계가 손 복사 대신 이 명령을 쓴다(자동 게시는 하지 않음)
   `--draft` 면 미출시 절도 맨 위에 초안 표시를 달아(PyPI 설치 줄 없이) 미리 보여 준다
+- release.yml 에 `attest` 잡: 휠·sdist 의 빌드 출처 증명(SLSA provenance, Sigstore 서명)을 GitHub 증명 저장소에 올리고, 서명 묶음 `blender-fx-mcp-vX.Y.Z.intoto.jsonl` 을
+  릴리스 초안에 함께 붙임(OpenSSF Scorecard Signed-Releases). 확인은 `gh attestation verify <파일> --repo choisam4u-creator/blender-fx-mcp`
 - doctor "새 판" 선택 줄: PyPI 에 설치된 판보다 새 판이 있으면 `uv cache clean blender-fx-mcp` 뒤 클라이언트 재시작을 안내(pip 면 `pip install -U`).
   2초 제한, 네트워크가 없거나 `BLENDER_FX_NO_UPDATE_CHECK=1` 이면 줄 없이 건너뜀. MCP `doctor` 도구에서는 묻지 않음
 - `scripts/release_check.py --tag v0.8.0`: 밀 태그가 `v` + pyproject 판인지 본다. `v` 가 빠졌거나 판이 다르면 고칠 곳과
