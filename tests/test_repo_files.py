@@ -1357,3 +1357,15 @@ def test_bpy_script_tells_how_long_the_first_download_takes():
     assert '"$BPY_NOTICE"' in script or "$BPY_NOTICE" in script
     assert "BPY_WHEEL=휠경로 scripts/bpy_tests.sh" in script
     assert "BPY_WHEEL" in (ROOT / "CONTRIBUTING.md").read_text(encoding="utf-8")
+
+
+def test_mcp_dependency_is_capped_below_the_next_major():
+    """mcp SDK 는 큰 판(2.0)에서 모듈 이름까지 바뀌었다. 다음 큰 판이 나오면 시험하기 전에 사용자 설치가 깨지지 않게 상한을 둔다.
+    올릴 때는 상한을 바꾸고 uv.lock 을 다시 잠근 뒤 전체 시험을 돌린다."""
+    import tomllib
+    deps = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]["dependencies"]
+    mcp = [d for d in deps if re.match(r"mcp\b", d)]
+    assert mcp and re.fullmatch(r"mcp\[cli\]>=(\d+)\.\d+,<(\d+)", mcp[0]), mcp
+    low, high = map(int, re.fullmatch(r"mcp\[cli\]>=(\d+)\.\d+,<(\d+)", mcp[0]).groups())
+    assert high == low + 1, f"상한은 바로 다음 큰 판: {mcp[0]}"
+    assert f'specifier = ">={low}.0,<{high}"' in (ROOT / "uv.lock").read_text(encoding="utf-8"), "uv.lock 을 다시 잠그세요(uv lock)"
