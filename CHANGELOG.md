@@ -20,6 +20,7 @@
 - **Bad values stop before Blender, with the values to use.** `width`/`height` 16-7680, `fps` 1-240 (24/30/60 recommended) and frame numbers from 1
   in `render_preview`, `render_video`, `set_render`, `set_timing` and `set_physics`; a reversed pair (`frame_end` before `frame_start`,
   `slow_to` not after `slow_from`) gets the swapped values; a position (`at`, `domain_at`) must be three numbers, and `explode` checks it before checking bake space or fracturing the target. `samples` out of range gets recommended values like the other numbers.
+  Tool schemas now carry the same choices and ranges (`enum`, `minimum`, `maximum`), so a client can show or check them before calling.
 - **Timing.** `set_timing(fps=…)` always failed after already changing the scene (duplicate result key); fixed. `global_slow` is relative to the
   original speed (asking twice no longer stretches 48 → 192 frames; 1.0 undoes it). `set_timing` and `render_video` say the length in seconds
   ("72 frames = 3s at 24fps"), and `set_timing` says when Blender moved the other end of the range (`frame_start=500` alone pushes `frame_end`).
@@ -129,6 +130,8 @@
 - `nan`·`inf` 실수 인자를 블렌더에 보내기 전에 막음(전에는 블렌더 안에서 `NameError: inf` 로 원인 모를 오류). `save_blend`·`render_video` 의 `name` 을
   파일 이름으로 정리(`/tmp/x`·`../x` 가 출력 폴더 밖으로 나가거나 Windows 에서 `:`·`?` 로 깨지던 문제). doctor `--json` 도 집 폴더를 `~` 로 가리고,
   `/home/sam:`·`/home/sam,` 처럼 문장부호가 붙은 경로도 가린다
+- 도구 인자 스키마에 서버가 검사하는 고정 목록·범위를 함께 적음(`enum`·`minimum`·`maximum`, 같은 `CHOICES`·`RANGES` 표에서). 전에는 설명 글에만
+  있어서, 클라이언트가 값을 미리 보여 주거나 검사할 수 없었다. 기본값이 특별값(0 = 지금 값 그대로)인 인자는 빼고, 검사·오타 안내는 그대로 서버가 한다
 - 수신기 연결 오류를 원인대로: 연결 뒤 끊김(블렌더가 굽다가 죽음)은 "명령 도중 연결이 끊겼습니다 → 블렌더 확인·restore" 로(전에는 "연결할 수 없음·애드온 설치"),
   응답이 중간에 끊기면 받은 바이트 수와 함께, JSON 객체가 아닌 응답은 "알 수 없는 응답"으로. 객체 뒤 군더더기가 붙어도 기다리지 않고, 큰 응답을 빠르게 읽는다.
   `BLENDER_FX_TIMEOUT=0`·음수·글자, 숫자가 아니거나 범위 밖인 `BLENDER_FX_PORT` 는 모든 도구가 같은 한 문장(고칠 곳)으로 알린다(전에는 0 이면 애드온 설치 안내, 글자면 예외).

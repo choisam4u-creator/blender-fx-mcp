@@ -10,8 +10,9 @@ from mcp import Client
 from blender_fx_mcp import server
 
 # 2026-10-12: 33개 도구 25,093자(군더더기를 빼기 전 33,015자). 도구를 더하면 이 수를 올리고 PR 에 이유를 적는다.
-TOTAL_BUDGET = 27_000
-PER_TOOL_BUDGET = 2_600  # 가장 긴 water·destroy 가 2,400자쯤
+# 2026-12-11: 26,528자. 고정 목록·범위를 인자 스키마(enum·minimum·maximum)에도 적어 +1,400자쯤(클라이언트가 값을 미리 검사·제시).
+TOTAL_BUDGET = 28_000
+PER_TOOL_BUDGET = 3_000  # 가장 긴 destroy 2,907자·water 2,609자(enum 포함)
 # 서버 instructions 도 연결 때 한 번 대화 문맥에 들어간다. 2026-10-12: 한 515자·영 819자(되풀이를 빼기 전 656·994자).
 INSTRUCTIONS_BUDGET = 900
 
