@@ -56,6 +56,7 @@
 - `docs/maintenance.md` has an eight-step release procedure (bump, check, tag, build, approve, PyPI, registry, release notes), tested against `release.yml`,
   and "Responding to red CI" (fix within the week after 3 days red, or open an issue); `triage_report.py` no longer lets a cancelled run hide a red branch.
 - `docs/registry.md` and `docs/maintenance.md` say to run `release_check.py --tag` before pushing a tag.
+  `docs/README.md` lists the docs for users and maintainers; the internal planning reports (HTML) moved to `docs/history/` with an index.
 - README quick start: the uv step gives the Linux and Windows install commands directly (it used to point to doctor, which itself needs uv),
   and each step links the troubleshooting section to read when stuck. Troubleshooting has a new "uv not found" section.
   A test keeps the quick start at five steps or fewer up to the first render.
@@ -143,6 +144,8 @@
 - doctor "출력 폴더 여유 공간" 이 5GB 아래면 출력 폴더의 큰 묶음(구운 캐시 `cache_*`·`clear_snapshots` 가 실제로 지울 스냅샷·렌더 결과·폴더 바로 아래 파일)과 크기를 큰 것부터 보이고,
   지울 방법(`clear_caches`·`clear_snapshots`·날짜 폴더나 내보낸 파일을 손으로)을 같은 순서로 짝지어 안내. 100MB 아래 묶음은 빼고, 다 작으면
   "출력 폴더는 작아서 지워도 소용없음" 이라고 말한다(전에는 크기와 상관없이 늘 `clear_caches` 를 권함)
+- `docs/README.md`: 사용자·관리자 문서와 작업 기록을 한눈에. 개발 중 기획·완료 보고 HTML 11개는 `docs/history/` 로 옮기고 목록(README)을 붙임
+  (docs 첫 화면에 내부 기획서가 사용자 문서와 섞여 보이던 것을 정리)
 - `docs/maintenance.md` 에 출시 절차 8단계(한/영): 판 올리기 → `release_check.py --build --tag` → 태그 → build 잡 → 환경 `pypi` 승인
   → PyPI 확인 → 레지스트리 → GitHub 릴리스 노트(CHANGELOG 절 복사), 잘못 민 태그 지우기. 문서의 잡·환경·artifact 이름이 release.yml 과 같은지 시험
 - 시험: `examples/first_render.py` 를 진짜 서버(stdio) + 가짜 블렌더 수신기(소켓, 애드온과 같은 JSON 규약)로 끝까지.
