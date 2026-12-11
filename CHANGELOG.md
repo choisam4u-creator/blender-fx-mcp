@@ -34,7 +34,8 @@
 - **Install and doctor.** Install commands use the PyPI package (`uvx blender-fx-mcp`, `uvx --from blender-fx-mcp blender-fx-doctor`); git is no longer
   needed. doctor says when PyPI has a newer release (quiet offline or with `BLENDER_FX_NO_UPDATE_CHECK=1`), links the troubleshooting section for each
   failed check, ends an all-OK report with the next step (a first prompt or `examples/first_render.py`), and when less than 5GB is free names the largest parts of the output folder and the tool that clears each. Progress notifications use
-  plain words ("Baking the liquid — 45s so far").
+  plain words ("Baking the liquid — 45s so far"). The manual-install hint for a missing `mcp` library is `pip install blender-fx-mcp`
+  (it named a `[cli]` extra that does not exist, which zsh, the macOS default shell, rejects with "no matches found").
 
 *Tests and CI*
 - `examples/first_render.py` runs end to end in tests against the real server and a fake Blender receiver socket
@@ -140,6 +141,7 @@
 - 설치 명령을 PyPI 패키지로: `uvx blender-fx-mcp`, 점검은 `uvx --from blender-fx-mcp blender-fx-doctor`(git 이 없어도 됨).
   README·`examples/`(설정 3개·README·스크립트 2개)·doctor 등록 안내·연결 거부 오류·버그 양식. troubleshooting 에 "새 판이 나왔는데 예전 판이 돎"
   (`uv cache clean blender-fx-mcp`, 미출시 `main` 은 `git+` 주소로) 절
+- doctor 의 "mcp 라이브러리 설치 안 됨" 직접 설치 안내를 `pip install blender-fx-mcp` 로(없는 extra `[cli]` 를 적어 pip 는 경고, macOS 기본 셸 zsh 는 "no matches found" 로 실패). 안내한 extra 가 pyproject 에 있는지 시험
 - doctor "출력 폴더 여유 공간" 이 5GB 아래면 출력 폴더의 큰 묶음(구운 캐시 `cache_*`·`clear_snapshots` 가 실제로 지울 스냅샷·렌더 결과·폴더 바로 아래 파일)과 크기를 큰 것부터 보이고,
   지울 방법(`clear_caches`·`clear_snapshots`·날짜 폴더나 내보낸 파일을 손으로)을 같은 순서로 짝지어 안내. 100MB 아래 묶음은 빼고, 다 작으면
   "출력 폴더는 작아서 지워도 소용없음" 이라고 말한다(전에는 크기와 상관없이 늘 `clear_caches` 를 권함)
