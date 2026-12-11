@@ -138,6 +138,8 @@
   `BLENDER_FX_TIMEOUT=0`·음수·글자, 숫자가 아니거나 범위 밖인 `BLENDER_FX_PORT` 는 모든 도구가 같은 한 문장(고칠 곳)으로 알린다(전에는 0 이면 애드온 설치 안내, 글자면 예외).
   해결법 문서에 새 문장 4개
 - `explode` 가 건물을 조각낸(수 분) 뒤에야 굽기 인자(`resolution` 등) 범위 검사에 걸려 장면이 조각만 난 채 남던 문제. 두 단계 인자를 조각내기 전에 모두 본다
+- CI lint 에 서버 쪽 타입 검사(mypy 2.4.1, 판은 CONTRIBUTING 표, 설정은 `pyproject.toml` 의 `[tool.mypy]`, 레시피 제외). 남은 타입 오류 고침:
+  `disk.py` 경로 인자 타입, `headless.py`·`first_render.py` 의 단계 표 타입, `FxServer.add_tool` 이 상위 클래스와 같은 인자를 받게
 - `restore("before_restore")`(되돌리기를 되돌리기)가 되돌아갈 파일을 지금 장면으로 먼저 덮어써 그 상태를 잃던 문제. 원본을 옮겨 두고 열어 두 상태가 맞바뀐다.
   `snapshot` 에 `before_restore` 이름은 쓸 수 없게(예약)
 - 다른 컴퓨터의 블렌더(`BLENDER_FX_HOST`)에서도 `restore` 이름이 틀리면 블렌더에 먼저 물어 직전 상태(before_restore)를 덮어쓰기 전에 멈춘다
@@ -162,8 +164,6 @@
 - `scripts/release_notes.py vX.Y.Z`: CHANGELOG 의 그 절을 GitHub 릴리스 본문으로(영어 요약 먼저, 절 맨 앞 관리자 메모는 빼고, 끝에 PyPI 주소).
   없는 판·미출시 판은 종료 코드 1. 출시 절차 8단계가 손 복사 대신 이 명령을 쓴다(자동 게시는 하지 않음)
   `--draft` 면 미출시 절도 맨 위에 초안 표시를 달아(PyPI 설치 줄 없이) 미리 보여 준다
-- CI lint 에 서버 쪽 타입 검사(mypy 2.4.1, 판은 CONTRIBUTING 표, 설정은 `pyproject.toml` 의 `[tool.mypy]`, 레시피 제외). 남은 타입 오류 고침:
-  `disk.py` 경로 인자 타입, `headless.py`·`first_render.py` 의 단계 표 타입, `FxServer.add_tool` 이 상위 클래스와 같은 인자를 받게
 - doctor "새 판" 선택 줄: PyPI 에 설치된 판보다 새 판이 있으면 `uv cache clean blender-fx-mcp` 뒤 클라이언트 재시작을 안내(pip 면 `pip install -U`).
   2초 제한, 네트워크가 없거나 `BLENDER_FX_NO_UPDATE_CHECK=1` 이면 줄 없이 건너뜀. MCP `doctor` 도구에서는 묻지 않음
 - `scripts/release_check.py --tag v0.8.0`: 밀 태그가 `v` + pyproject 판인지 본다. `v` 가 빠졌거나 판이 다르면 고칠 곳과
