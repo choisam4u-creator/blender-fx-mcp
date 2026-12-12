@@ -241,25 +241,49 @@ def build_code(recipe: str, params: dict) -> str:
     return f"PARAMS = {params!r}\n" + common + "\n" + body + "\n"
 
 
+RESULT_PREFIX = "FX_RESULT "
+
+
+def _result_line(line: str) -> dict | None:
+    """FX_RESULT 줄 하나를 푼다. 결과 줄이 아니거나 JSON 객체로 풀리지 않으면 None.
+
+    블렌더가 결과를 찍다가 죽거나 시간 초과로 끊기면 줄이 중간에 잘린다. 그런 줄은 결과가 아니다:
+    예전에는 json 오류가 그대로 새어, run_steps 의 "몇 번째 단계에서 멈춤" 안내 대신 날 JSON 오류 문장이 나갔다.
+    """
+    if not line.startswith(RESULT_PREFIX):
+        return None
+    try:
+        obj = json.loads(line[len(RESULT_PREFIX):])
+    except (ValueError, RecursionError):  # 잘린 줄, 아주 깊이 겹친 괄호
+        return None
+    return obj if isinstance(obj, dict) else None
+
+
 def parse_results(stdout: str) -> list[dict]:
-    out = []
-    for line in stdout.splitlines():
-        if line.startswith("FX_RESULT "):
-            out.append(json.loads(line[len("FX_RESULT "):]))
-    return out
+    """표준 출력의 온전한 FX_RESULT 줄들(순서대로). 깨진 줄은 건너뛴다(결과 수가 단계 수보다 적어지는 것으로 드러남)."""
+    return [r for r in map(_result_line, stdout.splitlines()) if r is not None]
 
 
 def parse_result(stdout: str) -> dict:
     results = parse_results(stdout)
-    if not results:
-        tail = stdout.strip()[-600:]
+    if results:
+        return results[-1]
+    tail = stdout.strip()[-600:] or t("(비어 있음)", "(empty)")
+    if any(line.startswith(RESULT_PREFIX) for line in stdout.splitlines()):
         raise BlenderError(t(
-            "블렌더가 결과 줄(FX_RESULT)을 돌려주지 않았습니다. 같은 일이 계속되면 uvx --from blender-fx-mcp blender-fx-doctor --issue 결과와 아래 출력을 붙여 신고해 주세요. "
+            "블렌더가 결과 줄(FX_RESULT)을 찍다가 멈췄습니다(줄이 잘렸거나 깨짐). 블렌더가 도중에 꺼졌거나 시간 초과로 끊겼을 수 있습니다. "
+            "블렌더 창을 확인하고 다시 시켜 보세요. 같은 일이 계속되면 uvx --from blender-fx-mcp blender-fx-doctor --issue 결과와 아래 출력을 붙여 신고해 주세요. "
             "출력 끝부분: ",
-            "Blender returned no FX_RESULT line. If it keeps happening, please report it with the output of uvx --from blender-fx-mcp blender-fx-doctor --issue "
-            "and the text below. End of output: ",
-        ) + (tail or t("(비어 있음)", "(empty)")))
-    return results[-1]
+            "Blender stopped while writing its FX_RESULT line (the line is cut off or broken). Blender may have quit or timed out. "
+            "Check the Blender window and try again. If it keeps happening, please report it with the output of "
+            "uvx --from blender-fx-mcp blender-fx-doctor --issue and the text below. End of output: ",
+        ) + tail)
+    raise BlenderError(t(
+        "블렌더가 결과 줄(FX_RESULT)을 돌려주지 않았습니다. 같은 일이 계속되면 uvx --from blender-fx-mcp blender-fx-doctor --issue 결과와 아래 출력을 붙여 신고해 주세요. "
+        "출력 끝부분: ",
+        "Blender returned no FX_RESULT line. If it keeps happening, please report it with the output of uvx --from blender-fx-mcp blender-fx-doctor --issue "
+        "and the text below. End of output: ",
+    ) + tail)
 
 
 # 고정 목록 인자. 블렌더로 보내기 전에 검사해 오타를 바로(블렌더가 꺼져 있어도) 알려 준다.

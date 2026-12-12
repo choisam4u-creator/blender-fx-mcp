@@ -30,6 +30,7 @@
 - **Rendering.** Renders keep the samples and size set with `set_render` (`render_video` uses them by default); `render_preview` without a size
   follows that aspect at 640 on the long side (a 1080×1920 scene previews at 360×640).
   A Blender crash in a later step no longer hides the results of earlier steps (result lines are flushed), so the error names the step that crashed.
+  A result line cut off mid-write (Blender quit or timed out while printing it) no longer surfaces as a raw JSON error; the step that stopped is named, or the error says the line was cut off.
 - **Smaller tool list, structured results, clearer errors.** The tool list each client loads is 24% smaller (33,015 → 25,093 characters) and the server
   instructions shorter (Korean 656 → 515, English 994 → 819), both under a tested budget. `list_objects`, `inspect_mesh`, `list_snapshots` and `doctor`
   return MCP structured content (`doctor`: `ok`, `fix` and `help` per check, plus `last_error`, also in `--json`). A receiver failure or a missing result line says how to report it
@@ -58,6 +59,7 @@
   Releases now carry signed build provenance for the wheel and sdist (`gh attestation verify <file> --repo choisam4u-creator/blender-fx-mcp`; bundle attached as `.intoto.jsonl`).
 - Security: the indirect dependency `opentelemetry-api` is raised to 1.46.1 (GHSA-mf5v-w3w3-f6cg); the weekly `pip-audit` job is green again.
   The `mcp` dependency is capped below the next major (`mcp[cli]>=2.0,<3`), so a future SDK 3 can't break installs before it is tested.
+- Fuzzing: an Atheris (libFuzzer) target in `fuzz/` feeds random text to the two parsers of Blender's replies (`FX_RESULT` lines and the receiver's socket bytes); the `fuzz` workflow runs it for two minutes on related PRs, pushes to main and weekly.
 
 *Docs*
 - Troubleshooting: "Still on the old version" (clear the uv cache; use the `git+` address only to try unreleased `main`), and "Argument value rejected"
@@ -102,6 +104,7 @@
 - 해결법 문서에 서버 쪽 오류 문장 5개(스냅샷 없음 2가지·FX_RESULT 없음·`before_restore` 예약 이름·원격 블렌더 되돌리기)와 새 절 "Snapshot or restore refused". 서버·bridge 의 `BlenderError` 문장이 문서에 없으면 시험이 잡음.
 - `.github/workflows/triage.yml`: 주 1회 `scripts/triage_report.py` 를 읽기 권한(`issues`·`pull-requests: read`)만으로 돌려 첫 답 목표 표를 잡 요약에만 남김(댓글·라벨 없음, 넘은 것은 경고). 권한·진입점 시험.
 - CodeQL 정적 분석 작업 `.github/workflows/codeql.yml`: 파이썬(서버·레시피·스크립트)과 워크플로를 PR·main 푸시·매주 본다(OpenSSF Scorecard SAST). 결과는 Security 탭. SECURITY 공급망 표 한 줄, 시험 `test_codeql_workflow_scans_python_and_workflows`
+- 퍼징: `fuzz/fuzz_parsers.py`(Atheris, libFuzzer)가 블렌더 응답을 푸는 두 곳(FX_RESULT 줄, 수신기 소켓 바이트)에 무작위 글을 넣는다. `fuzz` 워크플로가 관련 PR·main push·매주 2분씩 돌린다(OpenSSF Scorecard Fuzzing)
 - 레시피 오류 문장(대상 없음·굽기 결과 없음·형식·내보내기 등 52개 문구) 끝에 `해결법: …/troubleshooting.md#절` 링크. 전에는 연결 오류에만 있었다. 표는 `scripts/gen_help_index.py` 가 문서에서 만들고, 링크가 그 문장을 설명한 절인지 시험이 본다.
 - `import_model` 결과에 레시피 알림(닫히지 않은 메시·면이 많음·부품 합침/뺌·충돌용 껍데기 의심)이 빠져 있던 것 고침. `size` 없이 가져온 모델의 가장 긴 변이 0.05m 미만이나 500m 초과면 cm·mm 단위일 수 있다며 다시 가져올 `import_model(size=…)` 값을 한/영으로 알려 줌.
 - `fire`·`smoke`·`explode` 결과에도 격자 한 칸 크기(m)와 "뭉개져 보이면 resolution=N" 한 줄(상한 256 이면 공간 줄이기: 불·연기는 radius·power·at, 폭발은 radius·더 작은 대상). 사용자가 준 resolution 은 더 이상 "(자동)"이라 하지 않음.
@@ -125,6 +128,7 @@
 - `blender-fx-doctor` 의 "해결법:" 줄이 문서 첫머리 대신 실패 항목의 절로 바로(uv → `#uv-not-found`, 애드온·연결 → `#connection-refused`,
   클라이언트 → `#tools-not-visible-in-the-client`, 디스크 → `#fluid-bake-failed`, 출력 폴더 → 새 절 `#output-folder-not-writable`). `--json`·MCP `doctor` 도구는 항목마다 `help` 로. 앵커가 실제 절 제목인지 시험
 - 블렌더가 뒤 단계에서 죽어도(세그폴트) 앞 단계의 결과 줄(FX_RESULT)이 남게 바로 내보냄(flush). 전에는 버퍼에 남은 채 사라져 "결과 0개, 1번째 단계에서 멈춤" 처럼 엉뚱한 단계를 지목했다(Mac CI 에서 실제로 봄). 시험은 PYTHONUNBUFFERED 없이 버퍼를 비우지 않고 끝나는 프로세스로 확인
+- 블렌더가 결과 줄(FX_RESULT)을 찍다가 꺼지거나 시간 초과로 끊겨 줄이 잘리면, 서버가 날 JSON 오류(`Expecting ',' delimiter` 등)를 그대로 내던 문제. 잘린 줄은 결과로 세지 않아 "몇 번째 단계에서 멈춤" 안내가 나가고, 결과가 하나도 없으면 "결과 줄을 찍다가 멈췄습니다" 로 알린다. 퍼징을 붙이자마자 찾음
 - `set_timing(fps=…)` 가 결과에 `fps` 가 겹쳐 늘 실패하던 문제(장면은 이미 바뀐 뒤). 거꾸로 준 쌍(`frame_end` < `frame_start`, `slow_to` ≤ `slow_from`)은
   서버가 블렌더에 보내기 전에 바꿔 줄 값과 함께 막고, 레시피도 순서·슬로모션 대상 검사를 길이·fps 를 바꾸기 전에 한다(실패했는데 장면이 반쯤 바뀐 채 남던 문제)
 - `set_timing` 에 `global_slow` 와 `slow_from`/`slow_to` 를 함께 주면 시뮬레이션을 두 번 굽던 것을 두 변경이 끝난 뒤 한 번만 굽게. 시간 키를 못 넣은 시뮬레이션은 조용히 건너뛰지 않고 `not_applied` 로 알려 준다. 레시피 `main` 을 검사·범위·전체 슬로모션·구간 슬로모션·다시 굽기 함수로 나눔
