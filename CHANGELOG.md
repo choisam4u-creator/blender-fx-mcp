@@ -24,6 +24,8 @@
 - **Timing.** `set_timing(fps=…)` always failed after already changing the scene (duplicate result key); fixed. `global_slow` is relative to the
   original speed (asking twice no longer stretches 48 → 192 frames; 1.0 undoes it). `set_timing` and `render_video` say the length in seconds
   ("72 frames = 3s at 24fps"), and `set_timing` says when Blender moved the other end of the range (`frame_start=500` alone pushes `frame_end`).
+  `set_timing` with both `global_slow` and `slow_from`/`slow_to` bakes the simulations once, after both changes (it baked twice), and names any
+  simulation whose time could not be keyed (`not_applied`) instead of skipping it silently.
   `render_video` with only `frame_start` after the scene's end (or only `frame_end` before its start) says to give both, not to swap them.
 - **Rendering.** Renders keep the samples and size set with `set_render` (`render_video` uses them by default); `render_preview` without a size
   follows that aspect at 640 on the long side (a 1080×1920 scene previews at 360×640).
@@ -129,6 +131,7 @@
 - 블렌더가 결과 줄(FX_RESULT)을 찍다가 꺼지거나 시간 초과로 끊겨 줄이 잘리면, 서버가 날 JSON 오류(`Expecting ',' delimiter` 등)를 그대로 내던 문제. 잘린 줄은 결과로 세지 않아 "몇 번째 단계에서 멈춤" 안내가 나가고, 결과가 하나도 없으면 "결과 줄을 찍다가 멈췄습니다" 로 알린다. 퍼징을 붙이자마자 찾음
 - `set_timing(fps=…)` 가 결과에 `fps` 가 겹쳐 늘 실패하던 문제(장면은 이미 바뀐 뒤). 거꾸로 준 쌍(`frame_end` < `frame_start`, `slow_to` ≤ `slow_from`)은
   서버가 블렌더에 보내기 전에 바꿔 줄 값과 함께 막고, 레시피도 순서·슬로모션 대상 검사를 길이·fps 를 바꾸기 전에 한다(실패했는데 장면이 반쯤 바뀐 채 남던 문제)
+- `set_timing` 에 `global_slow` 와 `slow_from`/`slow_to` 를 함께 주면 시뮬레이션을 두 번 굽던 것을 두 변경이 끝난 뒤 한 번만 굽게. 시간 키를 못 넣은 시뮬레이션은 조용히 건너뛰지 않고 `not_applied` 로 알려 준다. 레시피 `main` 을 검사·범위·전체 슬로모션·구간 슬로모션·다시 굽기 함수로 나눔
 - `snapshot` 이 같은 이름(이름 정리 뒤 같아지는 `a b`·`a_b` 포함)의 이전 스냅샷을 덮어쓰면 그렇다고 알려 준다
 - ruff 에 실제 결함을 잡는 규칙(bugbear `B`, 닫히지 않는 파일 `SIM115`, 쓰지 않는 변수 `RUF059`)을 더하고 걸린 9곳을 고침
 - `destroy(target=B)`·`reset_destroy(target=B)` 가 그 대상과 상관없는 효과(바다·물·연기·불·파티클·바람·깃발)와 다른 건물의 접착까지 지우던 문제.

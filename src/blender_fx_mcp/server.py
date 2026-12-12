@@ -1252,6 +1252,9 @@ def set_timing(frame_start: int = 0, frame_end: int = 0, fps: int = 0, slow_from
         sm = res["slow_motion"]
         text += t(f" 구간 슬로모션 {sm['frames'][0]}~{sm['frames'][1]} ×{sm['factor']} ({sm['applied_to']}).",
                   f" Range slow motion {sm['frames'][0]}-{sm['frames'][1]} ×{sm['factor']} ({sm['applied_to']}).")
+        if sm.get("not_applied"):
+            text += t(f" 경고: {sm['not_applied']} 에는 시간 키를 넣지 못해 원래 속도 그대로입니다.",
+                      f" Warning: could not key the time of {sm['not_applied']}; they keep their normal speed.")
     if res.get("global_slow"):
         g = res["global_slow"]
         text += t(f" 전체 슬로모션 ×{g['factor']} (파티클 포함), 길이 {g['new_frame_end']}프레임.",
