@@ -1,6 +1,7 @@
 # doctor.py 의 실패 갈래 시험. 사용자가 가장 먼저 돌리는 명령이라 실패 안내가 깨지지 않게 한다. 블렌더 없이 돈다.
 import json
 import re
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -180,6 +181,12 @@ def test_mcp_missing(env, monkeypatch):
     monkeypatch.setattr(doctor.metadata, "version", gone)
     c = _by_name(doctor.run_checks())["mcp 라이브러리"]
     assert not c["ok"] and c["detail"].startswith("설치 안 됨")
+    # 안내하는 설치 명령은 실제로 있는 패키지 이름 그대로(없는 extra `[cli]` 는 pip 경고, zsh 에서는 "no matches found" 로 실패)
+    pyproject = Path(__file__).resolve().parents[1] / "pyproject.toml"
+    extras = tomllib.loads(pyproject.read_text(encoding="utf-8"))["project"].get("optional-dependencies", {})
+    for extra in re.findall(r"pip install blender-fx-mcp\[(\w+)\]", c["fix"]):
+        assert extra in extras, f"pyproject 에 없는 extra [{extra}] 를 안내함: {c['fix']}"
+    assert "pip install blender-fx-mcp" in c["fix"], c["fix"]
 
 
 # ---- MCP 클라이언트 등록(README 4단계) ----
