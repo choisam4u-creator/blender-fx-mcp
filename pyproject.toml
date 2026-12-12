@@ -51,6 +51,14 @@ packages = ["src/blender_fx_mcp"]
 testpaths = ["tests"]
 markers = ["app_only: 블렌더 앱에서만 도는 시험(Mantaflow 유체). bpy 모듈로는 건너뛴다"]
 
+[tool.mypy]
+# 서버 쪽 타입 검사(CI lint, 판은 CONTRIBUTING 표). 레시피는 블렌더 안에서 bpy 와 앞에 붙는 PARAMS·_common.py 로 돌아 따로 본다(bpy 시험).
+python_version = "3.11"
+files = ["src/blender_fx_mcp"]
+exclude = ["^src/blender_fx_mcp/recipes/"]
+check_untyped_defs = true
+warn_unused_ignores = true
+
 [tool.ruff]
 target-version = "py311"
 line-length = 120

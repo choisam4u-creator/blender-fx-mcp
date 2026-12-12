@@ -19,13 +19,14 @@ import re
 import shutil
 import threading
 import time
+from collections.abc import Callable
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Any
 
 import anyio.from_thread
 import anyio.lowlevel
 from mcp.server.mcpserver import Image, MCPServer
-from mcp.types import CallToolResult, TextContent, ToolAnnotations
+from mcp.types import CallToolResult, Icon, TextContent, ToolAnnotations
 from pydantic import Field
 
 from . import bridge, disk
@@ -157,10 +158,14 @@ class FxServer(MCPServer):
         finally:
             _CALL.reset(token)
 
-    def add_tool(self, fn, *args, description=None, structured_output=None, **kwargs):
+    def add_tool(self, fn: Callable[..., Any], name: str | None = None, title: str | None = None,
+                 description: str | None = None, annotations: ToolAnnotations | None = None,
+                 icons: list[Icon] | None = None, meta: dict[str, Any] | None = None,
+                 structured_output: bool | None = None) -> None:
         # 문장을 돌려주는 도구는 같은 문장을 structuredContent 로 한 번 더 보내지 않는다. 구조화 값은 _with_data 가 직접 만든다.
-        super().add_tool(fn, *args, description=inspect.cleandoc(description or fn.__doc__ or ""),
-                         structured_output=False if structured_output is None else structured_output, **kwargs)
+        super().add_tool(fn, name=name, title=title, description=inspect.cleandoc(description or fn.__doc__ or ""),
+                         annotations=annotations, icons=icons, meta=meta,
+                         structured_output=False if structured_output is None else structured_output)
 
     async def list_tools(self):
         return [tool.model_copy(update={"input_schema": _with_limits(tool.name, _drop_titles(tool.input_schema))})

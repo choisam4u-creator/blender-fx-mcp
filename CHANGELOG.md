@@ -47,6 +47,7 @@
   A CodeQL job scans the Python code and the workflows on every PR, push to main and weekly (results in the Security tab).
 - A Blender test fails every recipe once with a representative bad argument and compares the scene before and after; tests keep every
   server-side error telling the next step in Korean and English, and tool and argument names in the docs real.
+  CI type-checks the server code with a pinned mypy (`uv run --with mypy==2.4.1 mypy`); the last type errors are fixed.
 - Maintainer scripts: `release_notes.py vX.Y.Z` prints a CHANGELOG section as GitHub release notes (`--draft` for an unreleased one),
   and `release_check.py --tag vX.Y.Z` checks a tag before it is pushed, with the same rule the release workflow uses.
   `release_check.py` also checks that the help-link table is current and that `scripts/lint.sh --print` matches the CI lint steps.
@@ -148,6 +149,8 @@
   `BLENDER_FX_TIMEOUT=0`·음수·글자, 숫자가 아니거나 범위 밖인 `BLENDER_FX_PORT` 는 모든 도구가 같은 한 문장(고칠 곳)으로 알린다(전에는 0 이면 애드온 설치 안내, 글자면 예외).
   해결법 문서에 새 문장 4개
 - `explode` 가 건물을 조각낸(수 분) 뒤에야 굽기 인자(`resolution` 등) 범위 검사에 걸려 장면이 조각만 난 채 남던 문제. 두 단계 인자를 조각내기 전에 모두 본다
+- CI lint 에 서버 쪽 타입 검사(mypy 2.4.1, 판은 CONTRIBUTING 표, 설정은 `pyproject.toml` 의 `[tool.mypy]`, 레시피 제외). 남은 타입 오류 고침:
+  `disk.py` 경로 인자 타입, `headless.py`·`first_render.py` 의 단계 표 타입, `FxServer.add_tool` 이 상위 클래스와 같은 인자를 받게
 - `restore("before_restore")`(되돌리기를 되돌리기)가 되돌아갈 파일을 지금 장면으로 먼저 덮어써 그 상태를 잃던 문제. 원본을 옮겨 두고 열어 두 상태가 맞바뀐다.
   `snapshot` 에 `before_restore` 이름은 쓸 수 없게(예약)
 - 다른 컴퓨터의 블렌더(`BLENDER_FX_HOST`)에서도 `restore` 이름이 틀리면 블렌더에 먼저 물어 직전 상태(before_restore)를 덮어쓰기 전에 멈춘다
