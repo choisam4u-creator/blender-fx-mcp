@@ -22,7 +22,7 @@ classifiers = [
   "Operating System :: POSIX :: Linux",
   "Operating System :: Microsoft :: Windows",
 ]
-dependencies = ["mcp[cli]>=2.0"]
+dependencies = ["mcp[cli]>=2.0,<3"]
 
 [project.urls]
 Homepage = "https://github.com/choisam4u-creator/blender-fx-mcp"

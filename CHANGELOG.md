@@ -51,6 +51,7 @@
   SECURITY and SUPPORT list 0.7.x (the latest on PyPI) as supported until 0.8.0 ships; `release_check.py` asks to trim them to the new series once the release is dated.
   Releases now carry signed build provenance for the wheel and sdist (`gh attestation verify <file> --repo choisam4u-creator/blender-fx-mcp`; bundle attached as `.intoto.jsonl`).
 - Security: the indirect dependency `opentelemetry-api` is raised to 1.46.1 (GHSA-mf5v-w3w3-f6cg); the weekly `pip-audit` job is green again.
+  The `mcp` dependency is capped below the next major (`mcp[cli]>=2.0,<3`), so a future SDK 3 can't break installs before it is tested.
 
 *Docs*
 - Troubleshooting: "Still on the old version" (clear the uv cache; use the `git+` address only to try unreleased `main`), and "Argument value rejected"
@@ -171,6 +172,8 @@
 - `scripts/release_check.py --tag v0.8.0`: 밀 태그가 `v` + pyproject 판인지 본다. `v` 가 빠졌거나 판이 다르면 고칠 곳과
   이미 밀었을 때 지우는 명령을 적는다. `release.yml` build 잡도 셸 비교 대신 같은 명령(`--tag "${GITHUB_REF_NAME}"`)을 돈다
 - 보안: 간접 의존성 `opentelemetry-api` 를 1.46.1 로 올림(GHSA-mf5v-w3w3-f6cg). 12-01 부터 빨갛던 매주 `pip-audit` 가 다시 통과
+- 의존성 `mcp[cli]>=2.0` 에 상한 `<3`. mcp SDK 는 2.0 에서 모듈 이름(`FastMCP` → `MCPServer`)까지 바뀌었다. 다음 큰 판이 나와도 시험하기 전에
+  사용자 설치가 깨지지 않는다. 시험이 상한(바로 다음 큰 판)과 `uv.lock` 이 맞는지 본다
 
 ## [0.7.0] - 2026-10-11
 
