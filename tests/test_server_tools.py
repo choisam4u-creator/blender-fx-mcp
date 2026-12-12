@@ -203,6 +203,16 @@ def test_set_timing_reports_both_slow_motions(fake, monkeypatch):
     monkeypatch.setenv("BLENDER_FX_LANG", "en")
     text = server.set_timing(slow_from=10, slow_to=30, global_slow=0.25)
     assert "Range slow motion 10-30 ×0.25" in text and "length now 288 frames" in text
+    assert "Warning" not in text
+
+
+def test_set_timing_warns_about_simulations_it_could_not_key(fake, monkeypatch):
+    monkeypatch.setenv("BLENDER_FX_LANG", "en")
+    res = dict(RESULTS["set_timing"])
+    res["slow_motion"] = dict(res["slow_motion"], applied_to=["rigidbody_world"], not_applied=["Smoke"])
+    monkeypatch.setitem(RESULTS, "set_timing", res)
+    text = server.set_timing(slow_from=10, slow_to=30)
+    assert "could not key the time of ['Smoke']" in text
 
 
 def test_restore_saves_before_restore_first(fake, monkeypatch, tmp_path):
