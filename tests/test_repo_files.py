@@ -322,6 +322,7 @@ def test_coverage_artifacts_are_ignored():
 JOB_WRITE_PERMISSIONS = {
     "stale.yml": {"issues: write"},
     "scorecard.yml": {"security-events: write", "id-token: write"},
+    "codeql.yml": {"security-events: write"},
     "greet.yml": {"issues: write", "pull-requests: write"},
     # PyPI 신뢰 게시(OIDC)는 publish 잡에만, 릴리스 초안은 release-draft 잡에만
     # — test_release_workflow_publish_only_uploads_artifact 가 잡 단위로 본다
@@ -1191,6 +1192,18 @@ def test_audit_workflow_checks_the_lock_file():
         assert flag in export, flag
     assert re.search(r"uvx pip-audit@\d+\.\d+\.\d+ -r requirements-audit\.txt --disable-pip", text)
     assert "persist-credentials: false" in text
+
+
+def test_codeql_workflow_scans_python_and_workflows():
+    """CodeQL(정적 분석, Scorecard SAST)이 PR·main 푸시·매주 파이썬과 워크플로를 보고, 결과만 올린다."""
+    text = (ROOT / ".github" / "workflows" / "codeql.yml").read_text(encoding="utf-8")
+    assert re.search(r"^  push:\n    branches: \[main\]$", text, re.M)
+    assert re.search(r"^  pull_request:$", text, re.M) and re.search(r"^  schedule:\n    - cron: ", text, re.M)
+    assert "language: [python, actions]" in text and "build-mode: none" in text
+    assert "codeql-action/init@" in text and "codeql-action/analyze@" in text
+    assert "persist-credentials: false" in text and "pull_request_target" not in text
+    job = re.search(r"^    permissions:\n((?:      .*\n)+)", text, re.M).group(1)
+    assert set(re.findall(r"^      ([\w-]+: \w+)$", job, re.M)) == {"contents: read", "actions: read", "security-events: write"}
 
 
 def test_security_supply_chain_table_matches_repo():
