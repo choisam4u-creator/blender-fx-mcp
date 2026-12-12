@@ -1,0 +1,39 @@
+# CodeQL 정적 분석: 파이썬 코드(서버·레시피·스크립트)와 워크플로를 PR·main 푸시·매주 본다(OpenSSF Scorecard SAST).
+# ruff 는 문법·버그 무늬를, zizmor 는 워크플로 설정을 본다. CodeQL 은 값이 흐르는 길(경로 조작·명령 주입 등)을 따라간다.
+# 결과는 저장소 Security 탭(코드 스캐닝)에 올라간다. 레시피는 블렌더 안에서 도는 문자열이지만 파이썬 파일이라 함께 본다.
+name: codeql
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "37 4 * * 3"
+
+# 기본 토큰은 읽기만. 결과를 올리는 security-events 쓰기는 작업 단위로만 준다.
+permissions:
+  contents: read
+
+jobs:
+  analyze:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [python, actions]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # 빌드가 필요 없는 언어라 build-mode none. 질의는 기본 묶음(security-extended 는 경고가 많아 나중에)
+      - uses: github/codeql-action/init@9b3254085494b55a0f7c4c2b3d2d52cc712ce370 # v4.39.1
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+      - uses: github/codeql-action/analyze@9b3254085494b55a0f7c4c2b3d2d52cc712ce370 # v4.39.1
+        with:
+          category: /language:${{ matrix.language }}

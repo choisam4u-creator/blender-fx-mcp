@@ -20,12 +20,14 @@
 - **Bad values stop before Blender, with the values to use.** `width`/`height` 16-7680, `fps` 1-240 (24/30/60 recommended) and frame numbers from 1
   in `render_preview`, `render_video`, `set_render`, `set_timing` and `set_physics`; a reversed pair (`frame_end` before `frame_start`,
   `slow_to` not after `slow_from`) gets the swapped values; a position (`at`, `domain_at`) must be three numbers, and `explode` checks it before checking bake space or fracturing the target. `samples` out of range gets recommended values like the other numbers.
+  Tool schemas now carry the same choices and ranges (`enum`, `minimum`, `maximum`), so a client can show or check them before calling.
 - **Timing.** `set_timing(fps=…)` always failed after already changing the scene (duplicate result key); fixed. `global_slow` is relative to the
   original speed (asking twice no longer stretches 48 → 192 frames; 1.0 undoes it). `set_timing` and `render_video` say the length in seconds
   ("72 frames = 3s at 24fps"), and `set_timing` says when Blender moved the other end of the range (`frame_start=500` alone pushes `frame_end`).
   `render_video` with only `frame_start` after the scene's end (or only `frame_end` before its start) says to give both, not to swap them.
 - **Rendering.** Renders keep the samples and size set with `set_render` (`render_video` uses them by default); `render_preview` without a size
   follows that aspect at 640 on the long side (a 1080×1920 scene previews at 360×640).
+  A Blender crash in a later step no longer hides the results of earlier steps (result lines are flushed), so the error names the step that crashed.
 - **Smaller tool list, structured results, clearer errors.** The tool list each client loads is 24% smaller (33,015 → 25,093 characters) and the server
   instructions shorter (Korean 656 → 515, English 994 → 819), both under a tested budget. `list_objects`, `inspect_mesh`, `list_snapshots` and `doctor`
   return MCP structured content (`doctor`: `ok`, `fix` and `help` per check, plus `last_error`, also in `--json`). A receiver failure or a missing result line says how to report it
@@ -35,12 +37,14 @@
 - **Install and doctor.** Install commands use the PyPI package (`uvx blender-fx-mcp`, `uvx --from blender-fx-mcp blender-fx-doctor`); git is no longer
   needed. doctor says when PyPI has a newer release (quiet offline or with `BLENDER_FX_NO_UPDATE_CHECK=1`), links the troubleshooting section for each
   failed check, ends an all-OK report with the next step (a first prompt or `examples/first_render.py`), and when less than 5GB is free names the largest parts of the output folder and the tool that clears each. Progress notifications use
-  plain words ("Baking the liquid — 45s so far").
+  plain words ("Baking the liquid — 45s so far"). The manual-install hint for a missing `mcp` library is `pip install blender-fx-mcp`
+  (it named a `[cli]` extra that does not exist, which zsh, the macOS default shell, rejects with "no matches found").
 
 *Tests and CI*
 - `examples/first_render.py` runs end to end in tests against the real server and a fake Blender receiver socket
   (five progress lines, exit 0 and the PNG paths; a recipe failure exits 1 with the error, the way back and how to report it).
 - The release workflow checks the tag through `release_check.py --tag`, so the rule lives in one place and is tested; CI lints every workflow with a pinned actionlint.
+  A CodeQL job scans the Python code and the workflows on every PR, push to main and weekly (results in the Security tab).
 - A Blender test fails every recipe once with a representative bad argument and compares the scene before and after; tests keep every
   server-side error telling the next step in Korean and English, and tool and argument names in the docs real.
   CI type-checks the server code with a pinned mypy (`uv run --with mypy==2.4.1 mypy`); the last type errors are fixed.
@@ -49,7 +53,9 @@
   `release_check.py` also checks that the help-link table is current and that `scripts/lint.sh --print` matches the CI lint steps.
   After PyPI publishing, the release workflow opens a draft GitHub release with these notes and the packages (only that job can create releases; a person publishes it).
   SECURITY and SUPPORT list 0.7.x (the latest on PyPI) as supported until 0.8.0 ships; `release_check.py` asks to trim them to the new series once the release is dated.
+  Releases now carry signed build provenance for the wheel and sdist (`gh attestation verify <file> --repo choisam4u-creator/blender-fx-mcp`; bundle attached as `.intoto.jsonl`).
 - Security: the indirect dependency `opentelemetry-api` is raised to 1.46.1 (GHSA-mf5v-w3w3-f6cg); the weekly `pip-audit` job is green again.
+  The `mcp` dependency is capped below the next major (`mcp[cli]>=2.0,<3`), so a future SDK 3 can't break installs before it is tested.
 
 *Docs*
 - Troubleshooting: "Still on the old version" (clear the uv cache; use the `git+` address only to try unreleased `main`), and "Argument value rejected"
@@ -58,6 +64,7 @@
 - `docs/maintenance.md` has an eight-step release procedure (bump, check, tag, build, approve, PyPI, registry, release notes), tested against `release.yml`,
   and "Responding to red CI" (fix within the week after 3 days red, or open an issue); `triage_report.py` no longer lets a cancelled run hide a red branch.
 - `docs/registry.md` and `docs/maintenance.md` say to run `release_check.py --tag` before pushing a tag.
+  `docs/README.md` lists the docs for users and maintainers; the internal planning reports (HTML) moved to `docs/history/` with an index.
 - README quick start: the uv step gives the Linux and Windows install commands directly (it used to point to doctor, which itself needs uv),
   and each step links the troubleshooting section to read when stuck. Troubleshooting has a new "uv not found" section.
   A test keeps the quick start at five steps or fewer up to the first render.
@@ -92,6 +99,7 @@
 - CI lint 가 10/15(PR #20 부터) 빨갛던 것: actionlint 의 shellcheck 가 커버리지 줄의 따옴표 없는 `$GITHUB_STEP_SUMMARY`(SC2086)를 잡음. 따옴표로 감싸고, 로컬에서도 같게 보려면 shellcheck 가 PATH 에 있어야 한다고 CONTRIBUTING 한/영에.
 - 해결법 문서에 서버 쪽 오류 문장 5개(스냅샷 없음 2가지·FX_RESULT 없음·`before_restore` 예약 이름·원격 블렌더 되돌리기)와 새 절 "Snapshot or restore refused". 서버·bridge 의 `BlenderError` 문장이 문서에 없으면 시험이 잡음.
 - `.github/workflows/triage.yml`: 주 1회 `scripts/triage_report.py` 를 읽기 권한(`issues`·`pull-requests: read`)만으로 돌려 첫 답 목표 표를 잡 요약에만 남김(댓글·라벨 없음, 넘은 것은 경고). 권한·진입점 시험.
+- CodeQL 정적 분석 작업 `.github/workflows/codeql.yml`: 파이썬(서버·레시피·스크립트)과 워크플로를 PR·main 푸시·매주 본다(OpenSSF Scorecard SAST). 결과는 Security 탭. SECURITY 공급망 표 한 줄, 시험 `test_codeql_workflow_scans_python_and_workflows`
 - 레시피 오류 문장(대상 없음·굽기 결과 없음·형식·내보내기 등 52개 문구) 끝에 `해결법: …/troubleshooting.md#절` 링크. 전에는 연결 오류에만 있었다. 표는 `scripts/gen_help_index.py` 가 문서에서 만들고, 링크가 그 문장을 설명한 절인지 시험이 본다.
 - `import_model` 결과에 레시피 알림(닫히지 않은 메시·면이 많음·부품 합침/뺌·충돌용 껍데기 의심)이 빠져 있던 것 고침. `size` 없이 가져온 모델의 가장 긴 변이 0.05m 미만이나 500m 초과면 cm·mm 단위일 수 있다며 다시 가져올 `import_model(size=…)` 값을 한/영으로 알려 줌.
 - `fire`·`smoke`·`explode` 결과에도 격자 한 칸 크기(m)와 "뭉개져 보이면 resolution=N" 한 줄(상한 256 이면 공간 줄이기: 불·연기는 radius·power·at, 폭발은 radius·더 작은 대상). 사용자가 준 resolution 은 더 이상 "(자동)"이라 하지 않음.
@@ -114,6 +122,7 @@
   호출 안 인자 이름(`destroy(glue_max=3)` 꼴)도 본다. recipes.md 가 `destroy` 도구에 없는 `hold_until` 을 도구 호출처럼 적던 것을 "서버 안쪽 값"으로
 - `blender-fx-doctor` 의 "해결법:" 줄이 문서 첫머리 대신 실패 항목의 절로 바로(uv → `#uv-not-found`, 애드온·연결 → `#connection-refused`,
   클라이언트 → `#tools-not-visible-in-the-client`, 디스크 → `#fluid-bake-failed`, 출력 폴더 → 새 절 `#output-folder-not-writable`). `--json`·MCP `doctor` 도구는 항목마다 `help` 로. 앵커가 실제 절 제목인지 시험
+- 블렌더가 뒤 단계에서 죽어도(세그폴트) 앞 단계의 결과 줄(FX_RESULT)이 남게 바로 내보냄(flush). 전에는 버퍼에 남은 채 사라져 "결과 0개, 1번째 단계에서 멈춤" 처럼 엉뚱한 단계를 지목했다(Mac CI 에서 실제로 봄). 시험은 PYTHONUNBUFFERED 없이 버퍼를 비우지 않고 끝나는 프로세스로 확인
 - `set_timing(fps=…)` 가 결과에 `fps` 가 겹쳐 늘 실패하던 문제(장면은 이미 바뀐 뒤). 거꾸로 준 쌍(`frame_end` < `frame_start`, `slow_to` ≤ `slow_from`)은
   서버가 블렌더에 보내기 전에 바꿔 줄 값과 함께 막고, 레시피도 순서·슬로모션 대상 검사를 길이·fps 를 바꾸기 전에 한다(실패했는데 장면이 반쯤 바뀐 채 남던 문제)
 - `snapshot` 이 같은 이름(이름 정리 뒤 같아지는 `a b`·`a_b` 포함)의 이전 스냅샷을 덮어쓰면 그렇다고 알려 준다
@@ -133,6 +142,8 @@
 - `nan`·`inf` 실수 인자를 블렌더에 보내기 전에 막음(전에는 블렌더 안에서 `NameError: inf` 로 원인 모를 오류). `save_blend`·`render_video` 의 `name` 을
   파일 이름으로 정리(`/tmp/x`·`../x` 가 출력 폴더 밖으로 나가거나 Windows 에서 `:`·`?` 로 깨지던 문제). doctor `--json` 도 집 폴더를 `~` 로 가리고,
   `/home/sam:`·`/home/sam,` 처럼 문장부호가 붙은 경로도 가린다
+- 도구 인자 스키마에 서버가 검사하는 고정 목록·범위를 함께 적음(`enum`·`minimum`·`maximum`, 같은 `CHOICES`·`RANGES` 표에서). 전에는 설명 글에만
+  있어서, 클라이언트가 값을 미리 보여 주거나 검사할 수 없었다. 기본값이 특별값(0 = 지금 값 그대로)인 인자는 빼고, 검사·오타 안내는 그대로 서버가 한다
 - 수신기 연결 오류를 원인대로: 연결 뒤 끊김(블렌더가 굽다가 죽음)은 "명령 도중 연결이 끊겼습니다 → 블렌더 확인·restore" 로(전에는 "연결할 수 없음·애드온 설치"),
   응답이 중간에 끊기면 받은 바이트 수와 함께, JSON 객체가 아닌 응답은 "알 수 없는 응답"으로. 객체 뒤 군더더기가 붙어도 기다리지 않고, 큰 응답을 빠르게 읽는다.
   `BLENDER_FX_TIMEOUT=0`·음수·글자, 숫자가 아니거나 범위 밖인 `BLENDER_FX_PORT` 는 모든 도구가 같은 한 문장(고칠 곳)으로 알린다(전에는 0 이면 애드온 설치 안내, 글자면 예외).
@@ -146,9 +157,12 @@
 - 설치 명령을 PyPI 패키지로: `uvx blender-fx-mcp`, 점검은 `uvx --from blender-fx-mcp blender-fx-doctor`(git 이 없어도 됨).
   README·`examples/`(설정 3개·README·스크립트 2개)·doctor 등록 안내·연결 거부 오류·버그 양식. troubleshooting 에 "새 판이 나왔는데 예전 판이 돎"
   (`uv cache clean blender-fx-mcp`, 미출시 `main` 은 `git+` 주소로) 절
+- doctor 의 "mcp 라이브러리 설치 안 됨" 직접 설치 안내를 `pip install blender-fx-mcp` 로(없는 extra `[cli]` 를 적어 pip 는 경고, macOS 기본 셸 zsh 는 "no matches found" 로 실패). 안내한 extra 가 pyproject 에 있는지 시험
 - doctor "출력 폴더 여유 공간" 이 5GB 아래면 출력 폴더의 큰 묶음(구운 캐시 `cache_*`·`clear_snapshots` 가 실제로 지울 스냅샷·렌더 결과·폴더 바로 아래 파일)과 크기를 큰 것부터 보이고,
   지울 방법(`clear_caches`·`clear_snapshots`·날짜 폴더나 내보낸 파일을 손으로)을 같은 순서로 짝지어 안내. 100MB 아래 묶음은 빼고, 다 작으면
   "출력 폴더는 작아서 지워도 소용없음" 이라고 말한다(전에는 크기와 상관없이 늘 `clear_caches` 를 권함)
+- `docs/README.md`: 사용자·관리자 문서와 작업 기록을 한눈에. 개발 중 기획·완료 보고 HTML 11개는 `docs/history/` 로 옮기고 목록(README)을 붙임
+  (docs 첫 화면에 내부 기획서가 사용자 문서와 섞여 보이던 것을 정리)
 - `docs/maintenance.md` 에 출시 절차 8단계(한/영): 판 올리기 → `release_check.py --build --tag` → 태그 → build 잡 → 환경 `pypi` 승인
   → PyPI 확인 → 레지스트리 → GitHub 릴리스 노트(CHANGELOG 절 복사), 잘못 민 태그 지우기. 문서의 잡·환경·artifact 이름이 release.yml 과 같은지 시험
 - 시험: `examples/first_render.py` 를 진짜 서버(stdio) + 가짜 블렌더 수신기(소켓, 애드온과 같은 JSON 규약)로 끝까지.
@@ -164,11 +178,15 @@
 - `scripts/release_notes.py vX.Y.Z`: CHANGELOG 의 그 절을 GitHub 릴리스 본문으로(영어 요약 먼저, 절 맨 앞 관리자 메모는 빼고, 끝에 PyPI 주소).
   없는 판·미출시 판은 종료 코드 1. 출시 절차 8단계가 손 복사 대신 이 명령을 쓴다(자동 게시는 하지 않음)
   `--draft` 면 미출시 절도 맨 위에 초안 표시를 달아(PyPI 설치 줄 없이) 미리 보여 준다
+- release.yml 에 `attest` 잡: 휠·sdist 의 빌드 출처 증명(SLSA provenance, Sigstore 서명)을 GitHub 증명 저장소에 올리고, 서명 묶음 `blender-fx-mcp-vX.Y.Z.intoto.jsonl` 을
+  릴리스 초안에 함께 붙임(OpenSSF Scorecard Signed-Releases). 확인은 `gh attestation verify <파일> --repo choisam4u-creator/blender-fx-mcp`
 - doctor "새 판" 선택 줄: PyPI 에 설치된 판보다 새 판이 있으면 `uv cache clean blender-fx-mcp` 뒤 클라이언트 재시작을 안내(pip 면 `pip install -U`).
   2초 제한, 네트워크가 없거나 `BLENDER_FX_NO_UPDATE_CHECK=1` 이면 줄 없이 건너뜀. MCP `doctor` 도구에서는 묻지 않음
 - `scripts/release_check.py --tag v0.8.0`: 밀 태그가 `v` + pyproject 판인지 본다. `v` 가 빠졌거나 판이 다르면 고칠 곳과
   이미 밀었을 때 지우는 명령을 적는다. `release.yml` build 잡도 셸 비교 대신 같은 명령(`--tag "${GITHUB_REF_NAME}"`)을 돈다
 - 보안: 간접 의존성 `opentelemetry-api` 를 1.46.1 로 올림(GHSA-mf5v-w3w3-f6cg). 12-01 부터 빨갛던 매주 `pip-audit` 가 다시 통과
+- 의존성 `mcp[cli]>=2.0` 에 상한 `<3`. mcp SDK 는 2.0 에서 모듈 이름(`FastMCP` → `MCPServer`)까지 바뀌었다. 다음 큰 판이 나와도 시험하기 전에
+  사용자 설치가 깨지지 않는다. 시험이 상한(바로 다음 큰 판)과 `uv.lock` 이 맞는지 본다
 
 ## [0.7.0] - 2026-10-11
 

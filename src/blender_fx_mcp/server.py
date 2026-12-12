@@ -115,6 +115,38 @@ def _drop_titles(node):
     return out
 
 
+
+# 도구 이름과 서버가 검사에 쓰는 레시피 이름이 다른 것(CHOICES·RANGES 의 키). 나머지는 도구 이름 = 레시피 이름.
+TOOL_RECIPES: dict[str, tuple[str, ...]] = {
+    "make_demo_building": ("demo_scene",),
+    "fire": ("emit",),
+    "smoke": ("emit",),
+    "explode": ("explode", "destroy"),
+    "render_preview": ("render",),
+}
+
+
+def _with_limits(tool: str, schema: dict) -> dict:
+    """서버가 검사하는 고정 목록(CHOICES)·범위(RANGES)를 인자 스키마에도 적는다(enum·minimum·maximum).
+    클라이언트·AI 가 설명 글을 읽지 않고도 고를 수 있는 값을 안다. 검사는 그대로 서버가 한다(오타면 "혹시 …?" 안내).
+    기본값이 목록·범위 밖인 인자(0 = 지금 값 그대로 같은 특별값)는 적지 않는다: 스키마가 기본값을 틀렸다고 말하게 된다."""
+    props = schema.get("properties", {})
+    for recipe in TOOL_RECIPES.get(tool, (tool,)):
+        for name, allowed in CHOICES.get(recipe, {}).items():
+            prop = props.get(name)
+            if prop and prop.get("type") == "string" and "enum" not in prop and prop.get("default", allowed[0]) in allowed:
+                prop["enum"] = list(allowed)
+        for name, (lo, hi) in RANGES.get(recipe, {}).items():
+            prop = props.get(name)
+            if not prop or prop.get("type") not in ("integer", "number") or "minimum" in prop:
+                continue
+            default = prop.get("default", lo)
+            if lo <= default and (hi is None or default <= hi):
+                prop["minimum"] = lo
+                if hi is not None:
+                    prop["maximum"] = hi
+    return schema
+
 class FxServer(MCPServer):
     """도구 호출마다 Context 를 기억해, 긴 굽기·렌더 동안 작업 스레드에서 진행 알림을 보낼 수 있게 한다.
     도구 목록은 모든 대화의 문맥을 차지하므로 군더더기를 뺀다(설명 들여쓰기·인자 title·문장 도구의 {"result": 문자열} 출력 스키마)."""
@@ -136,7 +168,7 @@ class FxServer(MCPServer):
                          structured_output=False if structured_output is None else structured_output)
 
     async def list_tools(self):
-        return [tool.model_copy(update={"input_schema": _drop_titles(tool.input_schema)})
+        return [tool.model_copy(update={"input_schema": _with_limits(tool.name, _drop_titles(tool.input_schema))})
                 for tool in await super().list_tools()]
 
 

@@ -341,6 +341,25 @@ def test_exit_reason_names_signals():
     assert "시그널" in _exit_reason(-15)
 
 
+def test_result_line_survives_a_crash_in_a_later_step():
+    """블렌더가 다음 단계에서 죽어도(세그폴트) 이미 끝난 단계의 FX_RESULT 는 파이프에 남아야 한다.
+    버퍼에 남은 채 죽으면 결과가 0개가 되어 run_steps 가 엉뚱한 단계를 범인으로 지목한다(Mac CI 에서 실제로 봤음).
+    os._exit 는 세그폴트처럼 버퍼를 비우지 않고 끝낸다."""
+    import ast
+    import os
+    import subprocess
+    import sys
+
+    src = (server.RECIPES / "_common.py").read_text(encoding="utf-8")
+    fn = next(n for n in ast.parse(src).body if isinstance(n, ast.FunctionDef) and n.name == "emit_result")
+    code = "import json, os\n" + ast.get_source_segment(src, fn) + "\nemit_result(ok=True, step=1)\nos._exit(3)\n"
+    # 블렌더 안 파이썬은 환경 변수를 무시하므로, 시험도 PYTHONUNBUFFERED 없이(파이프는 블록 버퍼) 돌린다
+    env = {k: v for k, v in os.environ.items() if k != "PYTHONUNBUFFERED"}
+    proc = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=60, env=env)
+    assert proc.returncode == 3
+    assert server.parse_results(proc.stdout) == [{"ok": True, "step": 1}], proc.stdout
+
+
 def test_run_steps_error_names_stuck_step(monkeypatch, tmp_path):
     """블렌더가 중간에 죽으면 어느 단계에서 멈췄는지와 종료 이유를 알려 준다."""
     import subprocess
