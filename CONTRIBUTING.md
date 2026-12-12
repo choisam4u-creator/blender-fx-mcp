@@ -115,6 +115,7 @@ Tools run through `uvx` or `uv run --with` live outside `uv.lock`, so dependabot
 | zizmor | 1.30.1 | CI `lint` (워크플로 보안 / workflow security) |
 | twine | 7.0.0 | CI `build`, `release.yml` |
 | mypy | 2.4.1 | CI `lint` (`uv run --with`, 서버 타입 검사 / server type check) |
+| atheris | 3.0.0 | `fuzz.yml` (`uvx --with`, 응답 파서 퍼징 / reply-parser fuzzing), `fuzz/fuzz_parsers.py` |
 
 분기마다(1·4·7·10월 첫 주) 각 도구의 최신 판을 확인해(`uvx pip index versions <도구>` 또는 PyPI) 표와 `.github/workflows/`·문서의 판을 한 번에 올리고, `uv run pytest -q tests/test_pinned_tools.py` 와 CI lint 가 초록인지 봅니다.
 Once a quarter (first week of Jan/Apr/Jul/Oct), check each tool's latest release, bump the table, workflows and docs together, and make sure `tests/test_pinned_tools.py` and the CI lint job stay green.

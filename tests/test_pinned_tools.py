@@ -1,10 +1,10 @@
-# uvx·uv run --with 로 판을 고정한 검사 도구(ruff·actionlint-py·shellcheck-py·zizmor·twine·mypy)는 uv.lock 밖이라 dependabot 이 못 본다.
+# uvx·uv run --with 로 판을 고정한 검사 도구(ruff·actionlint-py·shellcheck-py·zizmor·twine·mypy·atheris)는 uv.lock 밖이라 dependabot 이 못 본다.
 # 판은 CONTRIBUTING 의 "판을 고정한 도구" 표 한 곳에 두고, 워크플로·문서 속 `도구@판` 과 판 없는 `uvx 도구` 를 여기서 막는다.
 import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-TOOLS = ("ruff", "actionlint-py", "shellcheck-py", "zizmor", "twine", "mypy")
+TOOLS = ("ruff", "actionlint-py", "shellcheck-py", "zizmor", "twine", "mypy", "atheris")
 # 지난 회차 기록은 그때의 판을 그대로 남긴다
 HISTORY = {"docs/CLOUD-BACKLOG.md", "docs/test-reports/CLOUD-NOTES.md"}
 
@@ -16,7 +16,7 @@ def pinned_table():
 
 
 def checked_files():
-    files = [*(ROOT / ".github").rglob("*.yml"), *(ROOT / ".github").rglob("*.md"), *ROOT.glob("*.md"), *(ROOT / "docs").rglob("*.md"), *(ROOT / "scripts").glob("*")]
+    files = [*(ROOT / ".github").rglob("*.yml"), *(ROOT / ".github").rglob("*.md"), *ROOT.glob("*.md"), *(ROOT / "docs").rglob("*.md"), *(ROOT / "scripts").glob("*"), *(ROOT / "fuzz").glob("*.py")]
     return [p for p in files if p.is_file() and p.relative_to(ROOT).as_posix() not in HISTORY]
 
 
