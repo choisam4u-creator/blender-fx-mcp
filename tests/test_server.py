@@ -2,6 +2,7 @@
 import asyncio
 
 import pytest
+from conftest import fail_text
 
 from blender_fx_mcp import __version__, bridge, server
 from blender_fx_mcp.bridge import BlenderError
@@ -79,7 +80,7 @@ def test_english_failure_message(monkeypatch):
     from blender_fx_mcp import server
     monkeypatch.setenv("BLENDER_FX_LANG", "en")
     monkeypatch.setenv("BLENDER_FX_PORT", "1")
-    out = server.ping_blender()
+    out = fail_text(server.ping_blender())
     assert out.startswith("Failed:") and "Cannot connect to Blender" in out
 
 
@@ -172,6 +173,7 @@ class _Stdin:
 def test_terminal_launch_prints_hint_to_stderr(monkeypatch, capsys, lang, head):
     # 터미널에서 서버 명령을 직접 치면 아무 출력 없이 멈춘 듯 보인다 → stderr 로 등록·점검·끝내기 안내(stdout 은 MCP 전용)
     import sys
+
     from blender_fx_mcp.doctor import SERVER_CMD
     monkeypatch.setenv("BLENDER_FX_LANG", lang)
     monkeypatch.setattr(sys, "stdin", _Stdin(True))

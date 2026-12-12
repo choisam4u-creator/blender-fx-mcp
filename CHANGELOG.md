@@ -31,6 +31,7 @@
   return MCP structured content (`doctor`: `ok`, `fix` and `help` per check, plus `last_error`, also in `--json`). A receiver failure or a missing result line says how to report it
   (`blender-fx-doctor --issue`); a dropped connection, a cut-off reply and invalid `BLENDER_FX_TIMEOUT`/`BLENDER_FX_PORT` each get their own message;
   `set_ground` under an ocean names `reset_destroy` (it named a `reset` tool that does not exist). Docs no longer mention `destroy` arguments that do not exist.
+  Every tool failure now carries MCP `isError: true` (same text), so a client or AI no longer has to read the word "Failed" to tell.
 - **Install and doctor.** Install commands use the PyPI package (`uvx blender-fx-mcp`, `uvx --from blender-fx-mcp blender-fx-doctor`); git is no longer
   needed. doctor says when PyPI has a newer release (quiet offline or with `BLENDER_FX_NO_UPDATE_CHECK=1`), links the troubleshooting section for each
   failed check, ends an all-OK report with the next step (a first prompt or `examples/first_render.py`), and when less than 5GB is free names the largest parts of the output folder and the tool that clears each. Progress notifications use
@@ -67,6 +68,8 @@
   간접 의존성 `exceptiongroup` 이 빠져 제3자 라이선스 표도 39개. 시험의 `importorskip("tomllib")` 는 보통 import 로
 
 **고침**
+- 도구 실패에 MCP `isError: true` 를 붙임(문장은 그대로 "실패: …" + 해결법 링크). 전에는 실패를 보통 결과로 돌려줘서, 클라이언트·AI 가
+  첫 낱말("실패:")을 읽어야만 실패인 줄 알았다. `examples/first_render.py` 도 `is_error` 로 판단(0.7.0 까지의 서버를 위해 문장 머리 검사는 남김)
 - `release_check.py` 파일 점검에 Mac 실측 한 줄: `docs/test-reports/latest.md` 의 종합이 FAIL 이거나 날짜가 30일 넘게 오래됐으면 "Mac 에서 `scripts/mac_report.py` 를 다시"(release.yml 의 태그 점검도 같은 함수라 실제 블렌더 결과 없이 출시되지 않음). maintenance 출시 절차 2단계 한/영.
 - `triage_report.py` CI 칸에 "흔들림" 줄: 목록 API 는 실행마다 마지막 시도만 주어 재실행해서 초록이 되면 표에서 사라졌음 → `run_attempt` > 1 인 초록 실행의 앞 시도(`attempts/N-1`)가 빨가면 표 아래에 워크플로·최근 30일 횟수·실행 링크(종료 코드에는 안 셈). maintenance '빨간 CI 대응' 한/영.
 - `last_error`(doctor `--json`·MCP `doctor` 구조화 값)에 `stale`: 7일 넘은 마지막 실패는 `true`, `--issue` 표 "최근 실패한 도구" 끝에 "오래됨(7일 넘음), 지금 문제와 다를 수 있음"(한/영). 지난주 실패가 오늘 신고에 섞여 엉뚱한 원인을 쫓지 않게.

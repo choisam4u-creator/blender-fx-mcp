@@ -3,9 +3,9 @@ import os
 import time
 
 import pytest
+from conftest import fail_text, tool_text
 
 from blender_fx_mcp import bridge, disk, server
-from conftest import tool_text
 
 
 @pytest.fixture
@@ -57,7 +57,7 @@ def test_clear_snapshots_nothing_to_delete(snaps, monkeypatch):
 def test_clear_snapshots_rejects_bad_keep_and_deletes_nothing(snaps, monkeypatch, keep):
     monkeypatch.setenv("BLENDER_FX_LANG", "ko")
     d = snaps("a", "b")
-    text = server.clear_snapshots(keep=keep)
+    text = fail_text(server.clear_snapshots(keep=keep))
     assert text.startswith("실패: keep=") and "0~1000 사이 정수로 다시 시키세요" in text, text
     assert len(list(d.iterdir())) == 2
 

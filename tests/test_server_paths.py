@@ -1,6 +1,7 @@
 # 상대 경로를 블렌더에 보내기 전에 이 컴퓨터의 절대 경로로 푸는지. 블렌더 없이 돈다.
 # 레시피는 경로를 os.path.expanduser 만 하므로, 그대로 보내면 블렌더의 작업 폴더(Finder 로 켠 Mac 앱은 `/`) 기준이 된다.
 import pytest
+from conftest import fail_text
 
 from blender_fx_mcp import bridge, server
 from blender_fx_mcp.bridge import BlenderError
@@ -58,7 +59,7 @@ def test_import_relative_path_found_in_working_folder_then_output_folder(sent):
 def test_import_missing_relative_path_stops_before_blender(sent, monkeypatch, lang, start, tail):
     calls, work, out = sent
     monkeypatch.setenv("BLENDER_FX_LANG", lang)
-    text = server.import_model("tower.glb")
+    text = fail_text(server.import_model("tower.glb"))
     assert not calls, "찾지 못한 파일을 블렌더로 보냄"
     assert text.startswith(start) and str(work) in text and str(out) in text and tail in text, text
 
