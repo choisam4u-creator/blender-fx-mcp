@@ -27,6 +27,7 @@
   `render_video` with only `frame_start` after the scene's end (or only `frame_end` before its start) says to give both, not to swap them.
 - **Rendering.** Renders keep the samples and size set with `set_render` (`render_video` uses them by default); `render_preview` without a size
   follows that aspect at 640 on the long side (a 1080×1920 scene previews at 360×640).
+  A Blender crash in a later step no longer hides the results of earlier steps (result lines are flushed), so the error names the step that crashed.
 - **Smaller tool list, structured results, clearer errors.** The tool list each client loads is 24% smaller (33,015 → 25,093 characters) and the server
   instructions shorter (Korean 656 → 515, English 994 → 819), both under a tested budget. `list_objects`, `inspect_mesh`, `list_snapshots` and `doctor`
   return MCP structured content (`doctor`: `ok`, `fix` and `help` per check, plus `last_error`, also in `--json`). A receiver failure or a missing result line says how to report it
@@ -120,6 +121,7 @@
   호출 안 인자 이름(`destroy(glue_max=3)` 꼴)도 본다. recipes.md 가 `destroy` 도구에 없는 `hold_until` 을 도구 호출처럼 적던 것을 "서버 안쪽 값"으로
 - `blender-fx-doctor` 의 "해결법:" 줄이 문서 첫머리 대신 실패 항목의 절로 바로(uv → `#uv-not-found`, 애드온·연결 → `#connection-refused`,
   클라이언트 → `#tools-not-visible-in-the-client`, 디스크 → `#fluid-bake-failed`, 출력 폴더 → 새 절 `#output-folder-not-writable`). `--json`·MCP `doctor` 도구는 항목마다 `help` 로. 앵커가 실제 절 제목인지 시험
+- 블렌더가 뒤 단계에서 죽어도(세그폴트) 앞 단계의 결과 줄(FX_RESULT)이 남게 바로 내보냄(flush). 전에는 버퍼에 남은 채 사라져 "결과 0개, 1번째 단계에서 멈춤" 처럼 엉뚱한 단계를 지목했다(Mac CI 에서 실제로 봄). 시험은 PYTHONUNBUFFERED 없이 버퍼를 비우지 않고 끝나는 프로세스로 확인
 - `set_timing(fps=…)` 가 결과에 `fps` 가 겹쳐 늘 실패하던 문제(장면은 이미 바뀐 뒤). 거꾸로 준 쌍(`frame_end` < `frame_start`, `slow_to` ≤ `slow_from`)은
   서버가 블렌더에 보내기 전에 바꿔 줄 값과 함께 막고, 레시피도 순서·슬로모션 대상 검사를 길이·fps 를 바꾸기 전에 한다(실패했는데 장면이 반쯤 바뀐 채 남던 문제)
 - `snapshot` 이 같은 이름(이름 정리 뒤 같아지는 `a b`·`a_b` 포함)의 이전 스냅샷을 덮어쓰면 그렇다고 알려 준다
