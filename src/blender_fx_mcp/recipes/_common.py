@@ -28,8 +28,9 @@ def L(ko, en):
 
 
 def emit_result(**data):
-    # 서버는 표준 출력에서 이 줄을 찾아 결과로 쓴다
-    print("FX_RESULT " + json.dumps(data, ensure_ascii=False))
+    # 서버는 표준 출력에서 이 줄을 찾아 결과로 쓴다. 바로 내보내야(flush) 뒤 단계에서 블렌더가 죽어도
+    # 끝난 단계의 결과가 남고, run_steps 의 "몇 번째 단계에서 멈춤" 이 실제로 죽은 단계를 가리킨다
+    print("FX_RESULT " + json.dumps(data, ensure_ascii=False), flush=True)
 
 
 def run_guarded(fn):

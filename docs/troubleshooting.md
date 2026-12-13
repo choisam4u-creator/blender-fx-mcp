@@ -155,6 +155,14 @@ The receiver failed while running code; the rest of the message is the cause. If
 Blender finished the command but sent no result line (the receiver cut the output, or another add-on captured it). Try once more;
 if it keeps happening, report it with `blender-fx-doctor --issue` and the "End of output" part of the message.
 
+> 블렌더가 결과 줄(FX_RESULT)을 찍다가 멈췄습니다(줄이 잘렸거나 깨짐).
+> Blender stopped while writing its FX_RESULT line (the line is cut off or broken).
+
+결과 줄을 쓰는 도중에 블렌더가 꺼졌거나 시간 초과로 끊겼습니다. 블렌더 창이 살아 있는지 보고, 꺼졌다면 다시 켜서 Connect 한 뒤
+`restore` 로 직전 스냅샷을 불러오고 다시 시킵니다. 같은 일이 계속되면 위와 같이 신고해 주세요.
+Blender quit or timed out while writing the result line. Check that the Blender window is still open; if it closed, reopen it, click Connect,
+`restore` the last snapshot and try again. If it keeps happening, report it as above.
+
 ## Port already in use
 
 **포트 충돌**

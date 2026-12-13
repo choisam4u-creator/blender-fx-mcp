@@ -4,8 +4,8 @@ import socket
 import threading
 
 import pytest
+from conftest import fail_text, tool_text
 
-from conftest import tool_text
 from blender_fx_mcp import bridge, server
 from blender_fx_mcp.bridge import BlenderError
 
@@ -92,7 +92,7 @@ def test_build_code_unknown_recipe():
 # ---------- 도구 → 파라미터 변환 ----------
 
 def test_destroy_sentinels_become_preset(calls):
-    out = server.destroy("Building")
+    out = fail_text(server.destroy("Building"))
     assert out.startswith("실패: 멈춤")
     recipe, p = calls[0]
     assert recipe == "destroy"
@@ -147,7 +147,7 @@ def test_snapshot_name_is_sanitized(calls, tmp_path):
 def test_restore_reports_auto_save_failure(calls, tmp_path):
     (tmp_path / "snapshots").mkdir(exist_ok=True)
     (tmp_path / "snapshots" / "before.blend").write_bytes(b"x")
-    out = server.restore("before")
+    out = fail_text(server.restore("before"))
     # 자동 저장(snapshot) 시도 후 restore 시도, 둘 다 실패 → restore 실패만 보고
     assert [c[0] for c in calls] == ["snapshot", "restore"]
     assert out.startswith("실패:")
@@ -304,7 +304,7 @@ def test_bad_env_number_gives_one_clear_error(monkeypatch, name, value):
     with pytest.raises(BlenderError) as ei:
         bridge.send_command("ping")
     assert f"{name}={value!r} is not valid" in str(ei.value)
-    out = server.list_objects()  # 도구는 예외 대신 실패 문장
+    out = fail_text(server.list_objects())  # 도구는 예외 대신 실패 결과(isError)
     assert out.startswith("Failed: ") and name in out
     assert bridge.port() in (bridge.DEFAULT_PORT,) or name != "BLENDER_FX_PORT"  # 화면 표시는 기본값으로 버팀
     assert bridge.default_timeout() == 600.0 or name != "BLENDER_FX_TIMEOUT"
@@ -339,6 +339,25 @@ def test_exit_reason_names_signals():
     assert "세그폴트" in _exit_reason(-11)
     assert "SIGABRT" in _exit_reason(-6)
     assert "시그널" in _exit_reason(-15)
+
+
+def test_result_line_survives_a_crash_in_a_later_step():
+    """블렌더가 다음 단계에서 죽어도(세그폴트) 이미 끝난 단계의 FX_RESULT 는 파이프에 남아야 한다.
+    버퍼에 남은 채 죽으면 결과가 0개가 되어 run_steps 가 엉뚱한 단계를 범인으로 지목한다(Mac CI 에서 실제로 봤음).
+    os._exit 는 세그폴트처럼 버퍼를 비우지 않고 끝낸다."""
+    import ast
+    import os
+    import subprocess
+    import sys
+
+    src = (server.RECIPES / "_common.py").read_text(encoding="utf-8")
+    fn = next(n for n in ast.parse(src).body if isinstance(n, ast.FunctionDef) and n.name == "emit_result")
+    code = "import json, os\n" + ast.get_source_segment(src, fn) + "\nemit_result(ok=True, step=1)\nos._exit(3)\n"
+    # 블렌더 안 파이썬은 환경 변수를 무시하므로, 시험도 PYTHONUNBUFFERED 없이(파이프는 블록 버퍼) 돌린다
+    env = {k: v for k, v in os.environ.items() if k != "PYTHONUNBUFFERED"}
+    proc = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=60, env=env)
+    assert proc.returncode == 3
+    assert server.parse_results(proc.stdout) == [{"ok": True, "step": 1}], proc.stdout
 
 
 def test_run_steps_error_names_stuck_step(monkeypatch, tmp_path):
