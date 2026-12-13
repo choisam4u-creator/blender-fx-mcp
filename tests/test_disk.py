@@ -1,5 +1,6 @@
 # 출력 폴더 디스크 여유: doctor 의 선택 항목과 굽기 전 멈춤. 블렌더 없이 돈다.
 import pytest
+from conftest import fail_text
 
 from blender_fx_mcp import bridge, disk, doctor, server
 
@@ -128,7 +129,7 @@ def test_bake_tools_stop_before_blender_when_disk_is_full(monkeypatch, tmp_path,
     sent = []
     monkeypatch.setattr(bridge, "run_python", lambda code, timeout=None: sent.append(code) or "")
     out = eval(call, vars(server))
-    out = out if isinstance(out, str) else out[0]
+    out = fail_text(out)
     assert not sent, f"{call}: 디스크가 부족한데 블렌더로 보냄(explode 는 조각내기도 하면 안 됨)"
     assert "디스크 여유가 0.3GB 뿐이라 굽기를 시작하지 않았습니다" in out and "clear_caches" in out, out
 
@@ -198,7 +199,7 @@ def test_bake_space_boundary(monkeypatch, tmp_path, lang, free, blocked):
     out = server.water(mode="drop")
     if blocked:
         assert not sent
-        assert "clear_caches" in out
+        assert "clear_caches" in fail_text(out)
     else:
         assert len(sent) == 1
         assert "'cache_dir'" in sent[0].splitlines()[0]

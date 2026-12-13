@@ -6,6 +6,7 @@ import inspect
 from pathlib import Path
 
 import pytest
+from conftest import fail_text
 
 from blender_fx_mcp import bridge, server
 
@@ -101,7 +102,7 @@ def no_blender(monkeypatch):
 ])
 def test_out_of_range_is_caught_before_blender(no_blender, monkeypatch, lang, expect):
     monkeypatch.setenv("BLENDER_FX_LANG", lang)
-    assert expect in server.water(resolution=2000)
+    assert expect in fail_text(server.water(resolution=2000))
 
 
 @pytest.mark.parametrize("call,text", [
@@ -134,7 +135,7 @@ def test_each_tool_checks_ranges_before_blender(no_blender, monkeypatch, tmp_pat
     monkeypatch.setenv("BLENDER_FX_OUT", str(tmp_path))
     monkeypatch.setenv("BLENDER_FX_LANG", "en")
     out = call()
-    out = out if isinstance(out, str) else out[0]
+    out = fail_text(out)
     assert out.startswith("Failed: ") and text in out
 
 
@@ -166,7 +167,7 @@ def test_explode_checks_every_argument_before_fracturing(monkeypatch, tmp_path, 
     monkeypatch.setenv("BLENDER_FX_LANG", "en")
     monkeypatch.setattr(bridge, "run_python", lambda code, timeout=None: pytest.fail("블렌더로 보내면 안 됨"))
     out = server.explode(target="Building", **bad)
-    out = out if isinstance(out, str) else out[0]
+    out = fail_text(out)
     assert out.startswith("Failed: ") and next(iter(bad)) in out, out
 
 
@@ -183,7 +184,7 @@ def test_nan_and_inf_are_refused_before_blender(monkeypatch, tmp_path, call):
     monkeypatch.setenv("BLENDER_FX_LANG", "en")
     monkeypatch.setattr(bridge, "run_python", lambda code, timeout=None: pytest.fail("블렌더로 보내면 안 됨"))
     out = eval(call, vars(server))
-    out = out if isinstance(out, str) else out[0]
+    out = fail_text(out)
     assert out.startswith("Failed: ") and "must be a finite number" in out, out
 
 
@@ -194,7 +195,7 @@ def test_nan_and_inf_are_refused_before_blender(monkeypatch, tmp_path, call):
 def test_fps_error_says_what_to_use_in_both_languages(no_blender, monkeypatch, lang, expect):
     """fps 는 레시피가 자르지 않아 음수가 블렌더까지 갔다. 권장 값(24·30·60)과 0 의 뜻을 한/영으로 알려 준다."""
     monkeypatch.setenv("BLENDER_FX_LANG", lang)
-    assert expect in server.set_render(fps=-24)
+    assert expect in fail_text(server.set_render(fps=-24))
 
 
 def test_valid_fps_and_frames_reach_blender(monkeypatch, tmp_path):
@@ -220,12 +221,12 @@ def test_valid_fps_and_frames_reach_blender(monkeypatch, tmp_path):
 def test_reversed_pairs_stop_before_blender(no_blender, monkeypatch, call, expect):
     """레시피는 frame_start·fps 를 먼저 넣은 뒤 순서 오류를 내 장면이 반쯤 바뀐 채 남았다. 서버가 보내기 전에 막는다."""
     monkeypatch.setenv("BLENDER_FX_LANG", "en")
-    assert expect in call()
+    assert expect in fail_text(call())
 
 
 def test_reversed_pair_message_in_korean(no_blender, monkeypatch):
     monkeypatch.setenv("BLENDER_FX_LANG", "ko")
-    text = server.set_timing(frame_start=100, frame_end=50)
+    text = fail_text(server.set_timing(frame_start=100, frame_end=50))
     assert "frame_end(50) 는 frame_start(100) 보다 같거나 커야 합니다. 장면은 바꾸지 않았습니다." in text
     assert "frame_start=50, frame_end=100 처럼 두 값을 바꿔 다시 시키세요." in text
 
@@ -262,7 +263,7 @@ def test_points_need_three_numbers_before_blender(monkeypatch, tmp_path, call):
     monkeypatch.setenv("BLENDER_FX_LANG", "en")
     monkeypatch.setattr(bridge, "run_python", lambda code, timeout=None: pytest.fail("블렌더로 보내면 안 됨"))
     out = call()
-    out = out if isinstance(out, str) else out[0]
+    out = fail_text(out)
     assert out.startswith("Failed: Give ") and "three numbers [x, y, z]" in out and "The scene was not changed." in out, out
 
 
@@ -285,6 +286,6 @@ def test_explode_bad_point_with_target_is_caught_before_blender(monkeypatch, tmp
     sent = []
     monkeypatch.setattr(bridge, "run_python", lambda code, timeout=None: sent.append(code))
     monkeypatch.setattr(server, "_check_bake_space", lambda: pytest.fail("좌표 검사 전에 디스크 검사"))
-    out = server.explode(target="Building", at=at)
+    out = fail_text(server.explode(target="Building", at=at))
     assert out.startswith(prefix) and expect in out and str(at) in out, out
     assert sent == []

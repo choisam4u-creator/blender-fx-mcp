@@ -4,6 +4,7 @@ import re
 from pathlib import Path
 
 import pytest
+from conftest import fail_text
 
 from blender_fx_mcp import bridge
 
@@ -472,8 +473,8 @@ def test_server_tool_failure_carries_help_link(monkeypatch, tmp_path, lang, word
 def test_fail_puts_link_on_first_line_and_never_twice():
     from blender_fx_mcp import server
     err = bridge.BlenderError("Snapshot not found: x. Save one first.\nTraceback (most recent call last): …")
-    first, rest = server._fail(err).split("\n", 1)
+    first, rest = fail_text(server._fail(err)).split("\n", 1)
     assert first.endswith(f"{bridge.TROUBLESHOOTING_URL}#object-or-file-not-found") and rest.startswith("Traceback")
     linked = bridge.BlenderError(f"Connection refused. Help: {bridge.TROUBLESHOOTING_URL}#connection-refused")
-    assert server._fail(linked).count(bridge.TROUBLESHOOTING_URL) == 1
-    assert server._fail(bridge.BlenderError("Something odd.")).endswith("Something odd.")   # 표에 없으면 그대로
+    assert fail_text(server._fail(linked)).count(bridge.TROUBLESHOOTING_URL) == 1
+    assert fail_text(server._fail(bridge.BlenderError("Something odd."))).endswith("Something odd.")   # 표에 없으면 그대로

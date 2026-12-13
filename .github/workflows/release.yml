@@ -60,10 +60,42 @@ jobs:
           path: dist/
       - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
 
+  # 빌드 출처 증명(SLSA provenance): build 가 만든 휠·sdist 가 이 저장소·이 태그·이 워크플로에서 나왔다는 서명(Sigstore).
+  # GitHub 의 증명 저장소에 올라가 `gh attestation verify dist/<파일> --repo choisam4u-creator/blender-fx-mcp` 로 누구나 확인한다.
+  # 서명 묶음(bundle)은 릴리스 초안에도 붙인다(OpenSSF Scorecard Signed-Releases). 저장소 코드는 받지도 실행하지도 않는다.
+  attest:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist/
+      - id: provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: dist/*
+      # 서명 묶음 파일 이름을 Scorecard 가 알아보는 .intoto.jsonl 로. 경로·태그는 표현식 대신 환경 변수로 읽는다.
+      - name: 서명 묶음을 릴리스용 이름으로
+        env:
+          BUNDLE: ${{ steps.provenance.outputs.bundle-path }}
+        run: |
+          mkdir provenance
+          cp "$BUNDLE" "provenance/blender-fx-mcp-${GITHUB_REF_NAME}.intoto.jsonl"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: provenance
+          path: provenance/
+          if-no-files-found: error
+
   # PyPI 게시 뒤 GitHub 릴리스 초안(draft)만 만든다. 공개(Publish release)는 사람이 Releases 화면에서 본 뒤 누른다.
-  # 저장소 코드는 받지도 실행하지도 않는다: build 가 만든 노트·파일만 내려받아 gh 로 초안을 연다. 릴리스를 만드는 권한은 이 잡에만.
+  # 저장소 코드는 받지도 실행하지도 않는다: build 가 만든 노트·파일과 attest 의 서명 묶음만 내려받아 gh 로 초안을 연다. 릴리스를 만드는 권한은 이 잡에만.
   release-draft:
-    needs: publish
+    needs: [publish, attest]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -76,9 +108,13 @@ jobs:
         with:
           name: dist
           path: dist/
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: provenance
+          path: provenance/
       - name: 릴리스 초안(게시는 사람이)
         env:
           GH_TOKEN: ${{ github.token }}
         run: >-
           gh release create "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" --draft --verify-tag
-          --title "${GITHUB_REF_NAME}" --notes-file notes/notes.md dist/*
+          --title "${GITHUB_REF_NAME}" --notes-file notes/notes.md dist/* provenance/*

@@ -76,3 +76,11 @@ def tool_text(out) -> str:
     if isinstance(out, CallToolResult):
         return out.content[0].text
     return out[0] if isinstance(out, list) else out
+
+
+def fail_text(out) -> str:
+    """실패한 도구 결과의 문장. 결과에 isError 가 붙었는지도 함께 본다(문장 머리만 "실패:" 이고 isError 가 없으면 시험 실패)."""
+    from mcp.types import CallToolResult
+
+    assert isinstance(out, CallToolResult) and out.is_error, f"isError 가 붙은 실패 결과가 아님: {out!r}"
+    return out.content[0].text

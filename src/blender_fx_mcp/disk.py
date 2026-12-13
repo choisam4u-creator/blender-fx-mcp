@@ -13,7 +13,7 @@ BAKE_MIN_BYTES = 1 * 1024**3  # 이보다 적으면 굽기 도구를 블렌더�
 SNAPSHOT_KEEP = 5  # clear_snapshots 가 기본으로 남기는 개수
 
 
-def free_bytes(path: str | os.PathLike) -> int | None:
+def free_bytes(path: str | os.PathLike[str]) -> int | None:
     """path(없으면 가장 가까운 있는 상위 폴더)가 있는 디스크의 남은 바이트. 알 수 없으면 None."""
     p = Path(path).expanduser()
     while not p.exists() and p.parent != p:
@@ -24,7 +24,7 @@ def free_bytes(path: str | os.PathLike) -> int | None:
         return None
 
 
-def folder_bytes(path: str | os.PathLike) -> int:
+def folder_bytes(path: str | os.PathLike[str]) -> int:
     """폴더 안 파일 크기의 합. 읽을 수 없는 파일은 건너뛴다."""
     total = 0
     for dirpath, _, files in os.walk(path):
@@ -41,7 +41,7 @@ def gb(n: int) -> str:
 
 
 
-def old_snapshots(d: str | os.PathLike, keep: int = SNAPSHOT_KEEP) -> list[list[Path]]:
+def old_snapshots(d: str | os.PathLike[str], keep: int = SNAPSHOT_KEEP) -> list[list[Path]]:
     """clear_snapshots 가 지울 스냅샷: 최근 keep 개와 before_restore 를 뺀 나머지(새것 → 오래된 것 순서).
     스냅샷마다 [.blend, 블렌더가 남긴 이전 판 .blend1 …] 묶음. doctor 의 "지울 수 있는 양" 도 이 규칙으로 센다."""
     d = Path(d)
@@ -50,7 +50,7 @@ def old_snapshots(d: str | os.PathLike, keep: int = SNAPSHOT_KEEP) -> list[list[
     return [[f, *sorted(d.glob(f"{glob.escape(f.stem)}.blend[0-9]*"))] for f in files[keep:]]
 
 
-def usage_groups(root: str | os.PathLike) -> list[tuple[str, int, int]]:
+def usage_groups(root: str | os.PathLike[str]) -> list[tuple[str, int, int]]:
     """출력 폴더를 지울 수 있는 단위로 묶은 (묶음, 바이트, 개수), 큰 것부터. 빈 묶음은 뺀다.
     caches: 구운 캐시(cache_* 폴더, clear_caches), snapshots: clear_snapshots 가 기본값으로 실제로 지울 스냅샷만,
     runs: 렌더·미리보기 등 날짜 이름 폴더(손으로), files: 출력 폴더 바로 아래 파일(내보낸 모델 등, 손으로)."""

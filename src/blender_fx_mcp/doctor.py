@@ -229,9 +229,9 @@ def run_checks(clients: bool = True, updates: bool | None = None) -> list[dict]:
         out.append(_check(name_mcp, True, metadata.version("mcp"), "mcp"))
     except Exception as e:
         out.append(_check(name_mcp, False, t(f"설치 안 됨: {e}", f"not installed: {e}"), "mcp",
-                          t("README 의 uvx 명령으로 실행하면 함께 설치된다(직접 설치: pip install blender-fx-mcp[cli])",
+                          t("README 의 uvx 명령으로 실행하면 함께 설치된다(직접 설치: pip install blender-fx-mcp)",
                             "Run it with the uvx command from the README, which installs it "
-                            "(manual install: pip install blender-fx-mcp[cli])")))
+                            "(manual install: pip install blender-fx-mcp)")))
 
     uv = shutil.which("uv")
     uvx = shutil.which("uvx")

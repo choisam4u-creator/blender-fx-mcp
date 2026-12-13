@@ -66,11 +66,11 @@ setup-uv 는 입력을 주지 않으며, v10 의 캐시 기본값 `auto` 는 태
 1. **판 올리기** — 버전 네 곳과 `uv.lock` 루트 판, CHANGELOG 맨 위 절 제목을 `## [X.Y.Z] - YYYY-MM-DD` 로, SECURITY·SUPPORT 의 지원 판 표에서 지난 판 줄을 지워 X.Y.x 하나로(출시 전에는 PyPI 최신 판도 지원으로 적어 둠, `release_check.py` 가 확인)(PR 로 main 에 병합).
 2. **점검** — main 에서 `uv run python scripts/release_check.py --build --tag vX.Y.Z` 가 모두 OK(해결법 대응표가 최신인지, `scripts/lint.sh --print` 가 CI lint 단계와 같은지, Mac 실측 `docs/test-reports/latest.md` 가 PASS 이고 30일 안인지도 본다 — 아니면 먼저 Mac 에서 `uv run python scripts/mac_report.py` 를 돌려 커밋).
 3. **태그** — `git tag vX.Y.Z && git push origin vX.Y.Z`. 태그 push 만이 [`.github/workflows/release.yml`](../.github/workflows/release.yml) 을 띄운다.
-4. **빌드** — `build` 잡(읽기 권한)이 같은 `release_check.py --tag`, `uv build`, `--dist dist`, twine 점검 뒤 artifact `dist` 를 올린다.
+4. **빌드** — `build` 잡(읽기 권한)이 같은 `release_check.py --tag`, `uv build`, `--dist dist`, twine 점검 뒤 artifact `dist` 를 올린다. 이어서 `attest` 잡이 그 파일들에 빌드 출처 증명(SLSA provenance, Sigstore 서명)을 만들어 GitHub 증명 저장소에 올린다(확인: `gh attestation verify <파일> --repo choisam4u-creator/blender-fx-mcp`).
 5. **승인** — `publish` 잡은 환경 `pypi` 를 쓴다. 저장소 Settings → Environments → `pypi` 에 필수 검토자(관리자)를 두면 여기서 멈추고, Actions 화면에서 빌드 기록을 본 뒤 **Approve** 한다(두지 않으면 바로 게시된다).
 6. **PyPI 확인** — `https://pypi.org/project/blender-fx-mcp/X.Y.Z/` 가 열리고 `uvx --refresh --from blender-fx-mcp==X.Y.Z blender-fx-doctor` 가 돈다.
 7. **레지스트리** — [docs/registry.md](registry.md) 의 등록 순서 3~7(`mcp-publisher publish`).
-8. **릴리스 노트** — 게시가 끝나면 `release-draft` 잡이 GitHub 릴리스 **초안**(본문 = `scripts/release_notes.py vX.Y.Z` 출력: CHANGELOG 의 그 절, 영어 요약 먼저, 관리자 메모 빼고, 끝에 PyPI 주소. 휠·sdist 첨부)을 만든다.
+8. **릴리스 노트** — 게시가 끝나면 `release-draft` 잡이 GitHub 릴리스 **초안**(본문 = `scripts/release_notes.py vX.Y.Z` 출력: CHANGELOG 의 그 절, 영어 요약 먼저, 관리자 메모 빼고, 끝에 PyPI 주소. 휠·sdist 와 서명 묶음 `blender-fx-mcp-vX.Y.Z.intoto.jsonl` 첨부)을 만든다.
    Releases 화면에서 초안을 읽고 **Publish release** 를 누른다(공개는 사람). 잡이 실패했으면 Mac 에서 `uv run python scripts/release_notes.py vX.Y.Z > notes.md` 뒤 `gh release create vX.Y.Z --notes-file notes.md`.
    출시 전에 문장을 미리 보려면 `--draft vX.Y.Z`(미출시 절도 초안 표시를 달아 출력).
 
@@ -139,12 +139,12 @@ Every release follows these steps, so it does not depend on one person's memory.
 1. **Bump**: the four version fields, the root package in `uv.lock`, the top CHANGELOG heading as `## [X.Y.Z] - YYYY-MM-DD`, and the supported-version tables in SECURITY and SUPPORT trimmed to X.Y.x (before a release they also list the latest PyPI series; `release_check.py` checks this) (merged to main through a PR).
 2. **Check**: on main, `uv run python scripts/release_check.py --build --tag vX.Y.Z` is all OK (it also checks that the help-link table is current, that `scripts/lint.sh --print` matches the CI lint steps, and that the Mac run `docs/test-reports/latest.md` is PASS and at most 30 days old — if not, run `uv run python scripts/mac_report.py` on the Mac first and commit it).
 3. **Tag**: `git tag vX.Y.Z && git push origin vX.Y.Z`. Only a tag push starts [`.github/workflows/release.yml`](../.github/workflows/release.yml).
-4. **Build**: the `build` job (read-only) runs the same `release_check.py --tag`, `uv build`, `--dist dist` and twine checks, then uploads the `dist` artifact.
+4. **Build**: the `build` job (read-only) runs the same `release_check.py --tag`, `uv build`, `--dist dist` and twine checks, then uploads the `dist` artifact. The `attest` job then signs build provenance for those files (SLSA provenance, Sigstore) into GitHub's attestation store (check with `gh attestation verify <file> --repo choisam4u-creator/blender-fx-mcp`).
 5. **Approve**: the `publish` job uses the `pypi` environment. With a required reviewer (the maintainer) set in Settings → Environments → `pypi`, it waits here: review the build in the Actions page and **Approve** it (without one it publishes right away).
 6. **Check PyPI**: `https://pypi.org/project/blender-fx-mcp/X.Y.Z/` opens and `uvx --refresh --from blender-fx-mcp==X.Y.Z blender-fx-doctor` runs.
 7. **Registry**: steps 3 to 7 of the registration order in [docs/registry.md](registry.md) (`mcp-publisher publish`).
 8. **Release notes**: after publishing, the `release-draft` job opens a **draft** GitHub release whose body is the output of `scripts/release_notes.py vX.Y.Z`
-   (that CHANGELOG section, English summary first, maintainer notes dropped, PyPI link at the end), with the wheel and sdist attached. Read it under Releases and click
+   (that CHANGELOG section, English summary first, maintainer notes dropped, PyPI link at the end), with the wheel, the sdist and the signed bundle `blender-fx-mcp-vX.Y.Z.intoto.jsonl` attached. Read it under Releases and click
    **Publish release** (a person makes it public). If the job failed, run `uv run python scripts/release_notes.py vX.Y.Z > notes.md` and `gh release create vX.Y.Z --notes-file notes.md` on the Mac.
    To read the notes before the release, use `--draft vX.Y.Z` (prints the unreleased section with a draft marker).
 
