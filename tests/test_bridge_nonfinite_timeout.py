@@ -1,5 +1,6 @@
 """대기시간의 무한대는 연결 전에 알리고 유한한 설정은 그대로 쓴다."""
 import pytest
+from conftest import fail_text
 
 from blender_fx_mcp import bridge, server
 from blender_fx_mcp.bridge import BlenderError
@@ -21,7 +22,7 @@ def test_nonfinite_timeout_is_rejected_before_connect(monkeypatch, tmp_path, val
     assert bridge.default_timeout() == 600.0
     with pytest.raises(BlenderError, match="BLENDER_FX_TIMEOUT"):
         bridge.send_command("ping")
-    message = server.list_objects()
+    message = fail_text(server.list_objects())
     assert message.startswith(prefix) and "BLENDER_FX_TIMEOUT" in message
 
 

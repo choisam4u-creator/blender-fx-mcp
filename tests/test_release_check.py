@@ -661,7 +661,10 @@ def test_triage_report_without_gh_says_what_to_do(monkeypatch, capsys):
     monkeypatch.setattr(tr.shutil, "which", lambda name: None)
     assert tr.main([]) == 2
     err = capsys.readouterr().err
-    assert "brew install gh" in err and "gh auth login" in err and "https://cli.github.com" in err
+    assert "brew install gh" in err and "gh auth login" in err
+    # 주소는 부분 문자열(`"https://..." in err`)이 아니라 앞뒤가 끊긴 온전한 주소로 본다.
+    # 부분 문자열 비교는 CodeQL py/incomplete-url-substring-sanitization 경고를 낳고, https://cli.github.com.evil 도 통과시킨다
+    assert re.search(r"(?<![\w.])https://cli\.github\.com(?![\w.])", err)
 
 
 def test_triage_report_reads_paginated_gh_output(monkeypatch):

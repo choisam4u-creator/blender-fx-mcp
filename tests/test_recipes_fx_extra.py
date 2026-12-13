@@ -1,5 +1,7 @@
 # FX 보조 기능 검증: 모델 가져오기·내보내기, 카메라, 흔들림, 조명, 타이밍, 불·연기, 파티클, 바람, 바다, 깃발, 캐시 정리
 import os
+import re
+from pathlib import Path
 
 import pytest
 
@@ -111,3 +113,20 @@ def test_set_timing_reports_the_end_blender_moved():
     assert start_only["moved"] == {"frame_end": [48, 100]} and start_only["frame_range"] == [100, 100]
     assert end_only["moved"] == {"frame_start": [100, 20]} and end_only["frame_range"] == [20, 20]
     assert "moved" not in both and "moved" not in inside and inside["frame_range"] == [10, 60]
+
+
+def test_set_timing_global_and_range_slow_together():
+    """전체 슬로모션과 구간 슬로모션을 한 번에 주면 둘 다 걸리고, 굽기는 모든 시간 변경 뒤 한 번만 한다
+    (전에는 global_slow 직후 한 번, 구간 키를 넣은 뒤 또 한 번 구웠고 첫 굽기는 버려졌다)."""
+    src = (Path(__file__).resolve().parents[1] / "src/blender_fx_mcp/recipes/set_timing.py").read_text(encoding="utf-8")
+    assert src.count("bake_pointcaches(") == 1 and len(re.findall(r"(?<!def )_rebake\(sc\)", src)) == 1
+    results = run_steps([
+        ("set_timing", {"frame_start": 1, "frame_end": 48}),
+        ("set_timing", {"global_slow": 0.5, "slow_from": 10, "slow_to": 20, "slow_factor": 0.25}),
+    ], blender=BLENDER, extra_code="import bpy\nbpy.ops.rigidbody.world_add()")
+    for r in results:
+        assert r["ok"], r
+    timing = results[1]
+    assert timing["global_slow"]["new_frame_end"] == 96 and timing["frame_map"] == [100, 200], timing
+    assert timing["slow_motion"]["applied_to"] == ["rigidbody_world"] and "not_applied" not in timing["slow_motion"]
+    assert timing["rebaked"] is True
