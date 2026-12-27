@@ -1137,6 +1137,8 @@ def in_temp_dir(fn):
     사용자 폴더에 남지 않게, 도메인을 만들고 굽는 동안만 작업 폴더를 임시 폴더로 옮긴다."""
     def run():
         here = os.getcwd()
+        if PARAMS.get("cache_dir"):  # 상대 경로 캐시까지 임시 폴더로 따라가면 굽고 나서 못 찾는다
+            PARAMS["cache_dir"] = os.path.abspath(PARAMS["cache_dir"])
         os.chdir(tempfile.gettempdir())
         try:
             return fn()
@@ -1459,14 +1461,14 @@ def frame_camera(cam, lo, hi):
     cam.rotation_euler = (aim - cam.location).to_track_quat("-Z", "Y").to_euler()
     cam.data.lens = 35
     cam.data.clip_end = max(1000.0, distance * 4.0)
-    cam["fx_auto_view"] = [*cam.location, *cam.rotation_euler]
+    cam["fx_auto_view"] = [*cam.location, *cam.rotation_euler, cam.data.lens]
 
 
 def camera_is_auto(cam):
-    """이 도구가 자동으로 잡은 구도 그대로인지. camera 도구나 사용자가 옮겼으면 아니다."""
+    """이 도구가 자동으로 잡은 구도 그대로인지. camera 도구나 사용자가 옮기거나 렌즈를 바꿨으면 아니다."""
     view = cam.get("fx_auto_view")
-    now = [*cam.location, *cam.rotation_euler]
-    return view is not None and all(abs(a - b) < 1e-4 for a, b in zip(view, now, strict=True))
+    now = [*cam.location, *cam.rotation_euler, cam.data.lens]
+    return view is not None and len(view) == len(now) and all(abs(a - b) < 1e-4 for a, b in zip(view, now, strict=True))
 
 
 def ensure_camera(lo, hi, reframe=False, grow=False):
