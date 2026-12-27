@@ -52,10 +52,12 @@ def make_domain(center, radius, ground_z, frames, resolution, cache_dir, fire, s
     ds.cache_frame_end = int(frames)
     os.makedirs(cache_dir, exist_ok=True)  # 인자·장면 검사를 다 통과한 뒤에(실패한 호출이 빈 캐시 폴더를 남기지 않게)
     ds.cache_directory = cache_dir
-    ds.use_noise = False
-    ds.vorticity = 0.3
+    ds.use_noise = True  # 불덩이가 매끈한 공으로 보이지 않게 결을 더한다
+    ds.noise_scale = 2
+    ds.noise_strength = 1.5
+    ds.vorticity = 0.6
     ds.use_dissolve_smoke = True
-    ds.dissolve_speed = 120
+    ds.dissolve_speed = 80  # 연기가 도메인 끝에 닿아 네모나게 잘려 보이기 전에 옅어지게
     if fire:
         ds.flame_smoke = 1.0
         ds.flame_max_temp = 3.0
@@ -142,7 +144,9 @@ def main():
     center, radius, lo, hi, ground_z = blast_geometry(p)  # 대상 이름이 틀렸으면 지난 폭발을 지우기 전에 멈춘다
     cleanup_explosion()
     ensure_ground(ground_z)
-    ensure_camera(lo, hi)
+    # 불덩이와 파편은 대상보다 훨씬 넓게 퍼진다. 자동 구도면 물러나 담는다
+    out = (hi - lo) * 0.35
+    ensure_camera(lo - Vector((out.x, out.y, 0.0)), hi + out, grow=True)
     ensure_light()
     sc.frame_start = 1
     sc.frame_end = frames
@@ -154,7 +158,7 @@ def main():
     strength = power * (total_mass * 60.0 if total_mass > 0 else 40000.0)
 
     size = hi - lo
-    dom_size = max(radius * 10.0, size.z * 2.2, size.x * 3.0, size.y * 3.0)
+    dom_size = max(radius * 12.0, size.z * 2.4, size.x * 3.6, size.y * 3.6)
     dom = make_domain(center, radius, ground_z, frames, resolution, cache_dir, fire, dom_size)
     effectors = add_fluid_effectors(chunks) if p.get("smoke_collision") else 0
     make_flow(center, radius, burst, power, fire)
@@ -183,4 +187,4 @@ def main():
     )
 
 
-run_guarded(main)
+run_guarded(in_temp_dir(main))

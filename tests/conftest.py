@@ -69,6 +69,44 @@ def fake_blender(tmp_path):
     return lambda body, name="blender": make_fake_blender(tmp_path, body, name)
 
 
+def read_png(path):
+    """8비트 PNG 를 (너비, 높이, 채널 수, 바이트) 로 읽는다. 시험에 그림 라이브러리를 더하지 않으려고 표준 라이브러리만 쓴다."""
+    import struct
+    import zlib
+
+    data = Path(path).read_bytes()
+    pos, idat = 8, b""
+    while pos < len(data):
+        size, kind = struct.unpack(">I4s", data[pos:pos + 8])
+        body = data[pos + 8:pos + 8 + size]
+        if kind == b"IHDR":
+            w, h, depth, color = struct.unpack(">IIBB", body[:10])
+        elif kind == b"IDAT":
+            idat += body
+        pos += 12 + size
+    assert depth == 8, depth
+    n = {0: 1, 2: 3, 4: 2, 6: 4}[color]
+    raw, stride, out, prev = zlib.decompress(idat), w * n, bytearray(), bytearray(w * n)
+    for y in range(h):
+        mode, line = raw[y * (stride + 1)], bytearray(raw[y * (stride + 1) + 1:(y + 1) * (stride + 1)])
+        for i in range(stride):
+            a, b, c = (line[i - n] if i >= n else 0), prev[i], (prev[i - n] if i >= n else 0)
+            p = a + b - c
+            paeth = min((a, b, c), key=lambda v: abs(p - v))
+            line[i] = (line[i] + (0, a, b, (a + b) // 2, paeth)[mode]) & 255
+        out += line
+        prev = line
+    return w, h, n, bytes(out)
+
+
+def changed_pixels(a, b, threshold=12):
+    """두 PNG 에서 눈에 띄게(채널 하나라도 threshold 넘게) 다른 픽셀의 비율."""
+    w, h, n, pa = read_png(a)
+    assert (w, h, n) == read_png(b)[:3]
+    pb = read_png(b)[3]
+    return sum(any(abs(pa[i + k] - pb[i + k]) > threshold for k in range(min(n, 3))) for i in range(0, len(pa), n)) / (w * h)
+
+
 def tool_text(out) -> str:
     """도구가 돌려준 값에서 사람이 읽는 문장만. 문장(str), [문장, 이미지...], 구조화 값을 함께 주는 CallToolResult 모두."""
     from mcp.types import CallToolResult

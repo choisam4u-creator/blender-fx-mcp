@@ -10,9 +10,13 @@ import os
 import random
 import traceback
 import shutil
+import tempfile
 from mathutils import Vector, Matrix, Euler
 
 FX_TAG = "fx_role"  # 이 도구가 만든 오브젝트 표시 (chunk / impactor / ground / camera / light)
+
+
+FX_FAR = "fx_far"  # 먼 배경(수평선까지 이어지는 바다). 크기 계산·충돌에서 뺀다
 
 
 class FxError(Exception):
@@ -983,6 +987,25 @@ def glue_chunks(chunks, threshold, max_neighbors=4, max_constraints=600):
     return made
 
 
+def add_smooth_shading(obj):
+    """모디파이어가 만든 면(바다·유체)을 부드럽게 보이게 한다. 만들어진 면은 원래 메시의 '부드럽게' 표시를 물려받지 않아
+    격자가 그대로 드러난다. 지오메트리 노드 하나로 마지막에 표시한다."""
+    name = "FX_ShadeSmooth"
+    ng = bpy.data.node_groups.get(name)
+    if ng is None:
+        ng = bpy.data.node_groups.new(name, "GeometryNodeTree")
+        ng.interface.new_socket("Geometry", in_out="INPUT", socket_type="NodeSocketGeometry")
+        ng.interface.new_socket("Geometry", in_out="OUTPUT", socket_type="NodeSocketGeometry")
+        gin = ng.nodes.new("NodeGroupInput")
+        gout = ng.nodes.new("NodeGroupOutput")
+        smooth = ng.nodes.new("GeometryNodeSetShadeSmooth")
+        ng.links.new(gin.outputs[0], smooth.inputs[0])
+        ng.links.new(smooth.outputs[0], gout.inputs[0])
+    m = obj.modifiers.new("FX_ShadeSmooth", "NODES")
+    m.node_group = ng
+    return m
+
+
 def free_bake():
     sc = scene()
     if sc.rigidbody_world is None:
@@ -1109,6 +1132,21 @@ def bake_fluid(dom):
         bpy.ops.fluid.bake_all()
 
 
+def in_temp_dir(fn):
+    """노이즈를 켠 유체는 Mantaflow 가 25MB 짜리 waveletNoiseTile.bin 을 지금 작업 폴더에 떨군다.
+    사용자 폴더에 남지 않게, 도메인을 만들고 굽는 동안만 작업 폴더를 임시 폴더로 옮긴다."""
+    def run():
+        here = os.getcwd()
+        if PARAMS.get("cache_dir"):  # 상대 경로 캐시까지 임시 폴더로 따라가면 굽고 나서 못 찾는다
+            PARAMS["cache_dir"] = os.path.abspath(PARAMS["cache_dir"])
+        os.chdir(tempfile.gettempdir())
+        try:
+            return fn()
+        finally:
+            os.chdir(here)
+    return run
+
+
 def count_cache_files(cache_dir):
     n = 0
     for _root, _dirs, files in os.walk(cache_dir):
@@ -1132,7 +1170,7 @@ def fx_bbox(target_name=None):
     """대상이 있으면 그 상자, 없으면 이 도구가 만든 것과 보이는 메시 전체의 합집합 상자."""
     if target_name:
         return world_bbox(get_target(target_name))
-    objs = [o for o in mesh_objects() if o.get(FX_TAG) not in ("ground", "dust", "particles", "smoke_domain", "liquid_domain", "emit_domain") and not o.hide_viewport]
+    objs = [o for o in mesh_objects() if o.get(FX_TAG) not in ("ground", "dust", "particles", "smoke_domain", "liquid_domain", "emit_domain") and not o.get(FX_FAR) and not o.hide_viewport]
     if not objs:
         return Vector((-2.0, -2.0, 0.0)), Vector((2.0, 2.0, 4.0))
     lo, hi = world_bbox(objs[0])
@@ -1173,16 +1211,13 @@ def simple_material(name, color, roughness=0.6, alpha=1.0, emission=None, emissi
     return mat
 
 
-def water_material():
-    mat = simple_material("FX_Water", (0.55, 0.75, 0.95), roughness=0.05, alpha=0.75)
-    b = principled(mat)
-    set_input(b, "Transmission Weight", 0.6)
-    set_input(b, "IOR", 1.33)
-    return mat
+# 불꽃 세기(0~1)별 색. 가장자리는 어두운 주황, 속은 노랑. 빨강을 진하게 넣으면 AgX 색 변환에서 연어색으로 뜬다
+FLAME_COLORS = ((0.0, (1.0, 0.14, 0.0)), (0.35, (1.0, 0.24, 0.01)), (0.7, (1.0, 0.42, 0.04)), (1.0, (1.0, 0.65, 0.20)))
 
 
-def smoke_material(fire=True, name="FX_Smoke"):
-    """볼륨 재질: 연기 + (불이면) 온도에 따른 빛."""
+def smoke_material(fire=True, name="FX_Smoke", density=6.0):
+    """볼륨 재질: 연기 + (불이면) 시뮬레이션의 flame 값으로 내는 빛.
+    전에는 온도(Blackbody)로 빛을 냈는데, 값이 불 전체에 고르게 걸려 불이 납작한 주황 덩어리로 보였다."""
     mat = bpy.data.materials.get(name) or bpy.data.materials.new(name)
     mat.use_nodes = True
     nt = mat.node_tree
@@ -1191,10 +1226,30 @@ def smoke_material(fire=True, name="FX_Smoke"):
     out = nt.nodes.new("ShaderNodeOutputMaterial")
     vol = nt.nodes.new("ShaderNodeVolumePrincipled")
     nt.links.new(vol.outputs["Volume"], out.inputs["Volume"])
-    vol.inputs["Density"].default_value = 6.0
-    vol.inputs["Color"].default_value = (0.30, 0.28, 0.26, 1.0)
+    vol.inputs["Density"].default_value = density
+    vol.inputs["Color"].default_value = (0.09, 0.085, 0.08, 1.0) if fire else (0.45, 0.45, 0.46, 1.0)
     if fire:
-        vol.inputs["Blackbody Intensity"].default_value = 1.5
+        flame = nt.nodes.new("ShaderNodeAttribute")
+        flame.attribute_name = "flame"
+        ramp = nt.nodes.new("ShaderNodeValToRGB")
+        stops = ramp.color_ramp.elements
+        while len(stops) < len(FLAME_COLORS):
+            stops.new(0.5)
+        for stop, (pos, color) in zip(stops, FLAME_COLORS, strict=True):
+            stop.position = pos
+            stop.color = (*color, 1.0)
+        # 세제곱: 불 속과 가장자리의 밝기 차이를 키워 불길의 결이 보이게 한다
+        power = nt.nodes.new("ShaderNodeMath")
+        power.operation = "POWER"
+        power.inputs[1].default_value = 3.0
+        gain = nt.nodes.new("ShaderNodeMath")
+        gain.operation = "MULTIPLY"
+        gain.inputs[1].default_value = 40.0
+        nt.links.new(flame.outputs["Fac"], ramp.inputs["Fac"])
+        nt.links.new(flame.outputs["Fac"], power.inputs[0])
+        nt.links.new(power.outputs["Value"], gain.inputs[0])
+        nt.links.new(ramp.outputs["Color"], vol.inputs["Emission Color"])
+        nt.links.new(gain.outputs["Value"], vol.inputs["Emission Strength"])
     return mat
 
 
@@ -1227,6 +1282,12 @@ def ground_material(kind):
     bumpn = nt.nodes.new("ShaderNodeBump")
     noise.inputs["Scale"].default_value = noise_scale
     noise.inputs["Detail"].default_value = 8.0
+    # 무늬 크기를 바닥판 크기와 무관하게: 오브젝트 좌표(m)를 80m 기준으로 나눈다
+    coord = nt.nodes.new("ShaderNodeTexCoord")
+    mapping = nt.nodes.new("ShaderNodeMapping")
+    mapping.inputs["Scale"].default_value = (1.0 / 80.0, 1.0 / 80.0, 1.0 / 80.0)
+    nt.links.new(coord.outputs["Object"], mapping.inputs["Vector"])
+    nt.links.new(mapping.outputs["Vector"], noise.inputs["Vector"])
     dark = [max(0.0, c * (1.0 - color_var)) for c in color]
     bright = [min(1.0, c * (1.0 + color_var) + 0.02) for c in color]
     ramp.color_ramp.elements[0].color = (*dark, 1.0)
@@ -1277,21 +1338,36 @@ def apply_world(sky_mode, sky_color, strength, elev_deg, azim_deg, hdri_path=Non
     elif sky_mode == "procedural":
         try:
             sky = nt.nodes.new("ShaderNodeTexSky")
-            for attr, val in (("sky_type", "NISHITA"), ("sun_elevation", math.radians(elev_deg)),
-                              ("sun_rotation", math.radians(azim_deg)), ("sun_intensity", 1.0),
-                              ("sun_size", math.radians(1.0)), ("altitude", 200.0),
-                              ("air_density", 1.0), ("dust_density", 1.5)):
+            # 5.0 부터 NISHITA 가 MULTIPLE_SCATTERING 으로, dust_density 가 aerosol_density 로 바뀌었다(없는 값은 건너뜀).
+            # 태양 원반은 끈다: 해는 태양 조명이 맡고, 켜 두면 EEVEE 가 하늘에서 해를 하나 더 뽑아 그림자가 두 방향으로 진다
+            for attr, val in (("sky_type", "NISHITA"), ("sky_type", "MULTIPLE_SCATTERING"), ("sun_disc", False), ("sun_elevation", math.radians(elev_deg)),
+                              ("sun_rotation", math.radians(azim_deg)), ("altitude", 200.0),
+                              ("air_density", 1.0), ("dust_density", 1.5), ("aerosol_density", 1.5)):
                 try:
                     setattr(sky, attr, val)
                 except Exception:
                     continue
             nt.links.new(sky.outputs["Color"], bg.inputs["Color"])
-            bg.inputs["Strength"].default_value = max(strength, 1.0)
+            # 하늘 텍스처는 실제 밝기 단위라 그대로 쓰면 장면이 하얗게 날아간다. 해가 높을수록 줄인다(EEVEE 로 보고 맞춘 값)
+            bg.inputs["Strength"].default_value = 0.10 if elev_deg > 20 else (0.45 if elev_deg > -4 else 1.0)
             used = "procedural"
         except Exception:
             used = "flat"
     world.color = sky_color  # 워크벤치 배경
     return used
+
+
+def world_is_untouched():
+    """하늘이 블렌더 처음 그대로(진회색 단색)인지. 사용자가 꾸민 하늘은 건드리지 않으려고 본다."""
+    world = scene().world
+    if world is None:
+        return True
+    nodes = list(world.node_tree.nodes) if world.node_tree else []
+    if any(n.type not in ("BACKGROUND", "OUTPUT_WORLD") for n in nodes):
+        return False
+    bg = next((n for n in nodes if n.type == "BACKGROUND"), None)
+    color = bg.inputs["Color"].default_value[:3] if bg else world.color[:3]
+    return all(abs(c - 0.0509) < 0.002 for c in color)
 
 
 def make_force_field(name, tag, field_type, location):
@@ -1352,7 +1428,7 @@ def fluid_domains():
     return out
 
 
-def ensure_ground(z=0.0, half_size=40.0):
+def ensure_ground(z=0.0, half_size=240.0):
     g = next((o for o in bpy.data.objects if o.get(FX_TAG) == "ground"), None)
     # 바다가 있으면 바다가 바닥이다 (같은 높이의 평면은 파도를 뚫고 나온다)
     if any(o.get(FX_TAG) == "ocean" for o in bpy.data.objects):
@@ -1362,7 +1438,9 @@ def ensure_ground(z=0.0, half_size=40.0):
         return g
     if g is None:
         bm = bmesh.new()
-        bmesh.ops.create_grid(bm, x_segments=1, y_segments=1, size=half_size)
+        # 넓게 깔아야 화면 끝에 바닥 모서리가 안 보인다. 물리 계산이 거칠어지지 않게 한 칸은 40m 로 나눈다
+        cells = max(1, int(round(half_size / 20.0)))
+        bmesh.ops.create_grid(bm, x_segments=cells, y_segments=cells, size=half_size)
         g = new_mesh_object("FX_Ground", bm, Matrix.Translation((0.0, 0.0, z)), tag="ground")
         bm.free()
     else:
@@ -1378,18 +1456,27 @@ def frame_camera(cam, lo, hi):
     center = (lo + hi) / 2
     size = max((hi - lo).x, (hi - lo).y, (hi - lo).z, 1.0)
     distance = size * 3.0
-    cam.location = center + Vector((-1.0, -1.7, 0.6)).normalized() * distance
+    cam.location = center + Vector((-1.0, -1.7, 0.36)).normalized() * distance
     aim = Vector((center.x, center.y, lo.z + (hi.z - lo.z) * 0.4))
     cam.rotation_euler = (aim - cam.location).to_track_quat("-Z", "Y").to_euler()
     cam.data.lens = 35
-    cam.data.clip_end = max(100.0, distance * 4.0)
+    cam.data.clip_end = max(1000.0, distance * 4.0)
+    cam["fx_auto_view"] = [*cam.location, *cam.rotation_euler, cam.data.lens]
 
 
-def ensure_camera(lo, hi, reframe=False):
-    """카메라가 없으면 만든다. reframe=True 면 있는 카메라도 대상에 맞게 다시 잡는다."""
+def camera_is_auto(cam):
+    """이 도구가 자동으로 잡은 구도 그대로인지. camera 도구나 사용자가 옮기거나 렌즈를 바꿨으면 아니다."""
+    view = cam.get("fx_auto_view")
+    now = [*cam.location, *cam.rotation_euler, cam.data.lens]
+    return view is not None and len(view) == len(now) and all(abs(a - b) < 1e-4 for a, b in zip(view, now, strict=True))
+
+
+def ensure_camera(lo, hi, reframe=False, grow=False):
+    """카메라가 없으면 만든다. reframe=True 면 있는 카메라도 대상에 맞게 다시 잡는다.
+    grow=True 면 지금 구도가 이 도구가 자동으로 잡은 그대로일 때만 다시 잡는다(사용자가 정한 구도는 그대로)."""
     sc = scene()
     if sc.camera is not None:
-        if reframe:
+        if reframe or (grow and camera_is_auto(sc.camera)):
             frame_camera(sc.camera, lo, hi)
         return sc.camera
     cam_data = bpy.data.cameras.new("FX_Camera")
@@ -1401,11 +1488,19 @@ def ensure_camera(lo, hi, reframe=False):
     return cam
 
 
-def ensure_light():
-    if any(o.type == "LIGHT" for o in bpy.data.objects):
+def ensure_light(need_sun=False):
+    """조명이 없으면 태양을 놓는다. need_sun=True 면 다른 조명이 있어도 태양이 없을 때 놓는다.
+    그때 하늘이 블렌더 처음 그대로(진회색)면 낮 하늘도 함께 깐다. 첫 결과가 어두운 회색 방처럼 보이지 않게
+    (조명이나 하늘을 직접 꾸민 장면은 그대로 둔다)."""
+    kinds = ("SUN",) if need_sun else ("SUN", "POINT", "SPOT", "AREA")
+    if any(o.type == "LIGHT" and o.data.type in kinds for o in bpy.data.objects):
         return
     ld = bpy.data.lights.new("FX_Sun", "SUN")
     ld.energy = 3.0
+    if world_is_untouched():
+        apply_world("procedural", (0.45, 0.58, 0.78), 1.0, 40, 35)
+        ld.energy = 4.5
+        ld.color = (1.0, 0.95, 0.87)
     lt = bpy.data.objects.new("FX_Sun", ld)
     lt[FX_TAG] = "light"
     link(lt)
