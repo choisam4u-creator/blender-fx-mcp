@@ -46,7 +46,7 @@ def main():
     aim = Vector((center.x, center.y, lo.z + (hi.z - lo.z) * 0.4))
     cam.rotation_euler = (aim - loc).to_track_quat("-Z", "Y").to_euler()
     cam.data.lens = lens
-    cam.data.clip_end = max(100.0, dist * 4.0)
+    cam.data.clip_end = max(1000.0, dist * 4.0)
     return dict(preset=preset, location=[round(v, 2) for v in loc], lens=lens, target_size_m=round(size, 2))
 
 

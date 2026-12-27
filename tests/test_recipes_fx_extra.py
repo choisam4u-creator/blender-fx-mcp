@@ -130,3 +130,56 @@ def test_set_timing_global_and_range_slow_together():
     assert timing["global_slow"]["new_frame_end"] == 96 and timing["frame_map"] == [100, 200], timing
     assert timing["slow_motion"]["applied_to"] == ["rigidbody_world"] and "not_applied" not in timing["slow_motion"]
     assert timing["rebaked"] is True
+
+
+# ---------- 눈으로 보고 고친 것들(2026-12-27, 블렌더 5.2.6 렌더). 숫자는 통과해도 그림이 틀렸던 결함이다 ----------
+
+SMALL = {"quality": "preview", "width": 320, "height": 180}
+
+
+@pytest.mark.parametrize("kind", ["snow", "rain", "ash"])
+def test_weather_fills_the_view_from_the_first_frame(tmp_path, kind):
+    """눈·비·재는 첫 프레임부터 화면에 내리고 있어야 한다. 전에는 1프레임부터 지붕 위에서 뿌려 48프레임 눈 장면에 눈이 한 송이도 없었다."""
+    from conftest import changed_pixels
+
+    r = run_steps([
+        ("demo_scene", {}),
+        ("particles", {"kind": kind, "frames": 48, "count": 1}),  # 외곽선 같은 미리보기 설정을 같게 한 거의 빈 장면
+        ("render", dict(SMALL, out_dir=str(tmp_path / "before"), frames=[1])),
+        ("particles", {"kind": kind, "frames": 48}),
+        ("render", dict(SMALL, out_dir=str(tmp_path / "after"), frames=[1, 48])),
+    ], blender=BLENDER)
+    assert all(x["ok"] for x in r), r
+    before = r[2]["paths"][0]
+    for shot in r[4]["paths"]:
+        assert changed_pixels(before, shot) > 0.002, (kind, shot)
+
+
+def test_weather_with_a_start_frame_starts_there(tmp_path):
+    """시작 프레임을 정하면 그 전에는 아무것도 내리지 않는다."""
+    r = run_steps([("demo_scene", {}), ("particles", {"kind": "snow", "frames": 48, "start_frame": 20})], blender=BLENDER)
+    assert r[1]["ok"] and r[1]["frames"] == [20, 48], r[1]
+
+
+def test_flag_flies_out_from_the_pole():
+    """깃발은 바람에 펼쳐져 펄럭여야 한다. 전에는 바람이 중력을 못 이겨 48프레임이면 깃대에 접혀 늘어졌다."""
+    r = run_steps([("cloth_flag", {"at": [0.0, 0.0, 0.0], "frames": 72})], blender=BLENDER)[0]
+    assert r["ok"], r
+    assert r["reach"] > 0.9, r
+    assert r["tip_moved_m"] > 0.1, r
+
+
+def test_day_sky_is_not_washed_out(tmp_path):
+    """하늘 텍스처 낮 장면이 하얗게 날아가면 안 된다(실제 밝기 단위를 그대로 써서 잔디가 거의 흰색이었다)."""
+    from conftest import read_png
+
+    r = run_steps([
+        ("demo_scene", {"ground": "grass"}),
+        ("set_look", {"preset": "day", "sky": "procedural"}),
+        ("render", {"out_dir": str(tmp_path), "frames": [1], "quality": "smoke", "width": 160, "height": 90}),
+    ], blender=BLENDER)
+    assert all(x["ok"] for x in r), r
+    w, h, n, px = read_png(r[2]["paths"][0])
+    i = ((h - 5) * w + 10) * n  # 왼쪽 아래: 햇빛 받는 잔디
+    red, green, blue = px[i:i + 3]
+    assert green > red + 15 and green > blue + 15 and green < 190, (red, green, blue)

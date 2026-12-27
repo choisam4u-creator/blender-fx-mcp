@@ -36,8 +36,8 @@ def main():
     sun.rotation_euler = (math.radians(90.0 - elev), 0.0, math.radians(azim))
 
     used = apply_world(sky_mode, sky, sky_strength, sky_elev, azim, p.get("hdri"))
-    if used != "flat":
-        # 하늘 자체가 밝게 비추므로 태양을 줄인다. 안 그러면 두 번 비춰 하얗게 날아간다
+    if used == "hdri":
+        # 사진 하늘 자체가 밝게 비추므로 태양을 줄인다. 안 그러면 두 번 비춰 하얗게 날아간다
         energy *= 0.45
         sun.data.energy = energy
     try:

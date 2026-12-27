@@ -26,8 +26,8 @@ def make_bit(kind):
         bmesh.ops.create_icosphere(bm, subdivisions=1, radius=0.015)
         mat = simple_material("FX_Spark", (1.0, 0.55, 0.15), roughness=0.5, emission=(1.0, 0.45, 0.1), emission_strength=30.0)
     else:
-        bmesh.ops.create_icosphere(bm, subdivisions=1, radius=0.03)
-        mat = simple_material("FX_Ash", (0.35, 0.33, 0.31), roughness=1.0)
+        bmesh.ops.create_icosphere(bm, subdivisions=1, radius=0.045)
+        mat = simple_material("FX_Ash", (0.16, 0.15, 0.14), roughness=1.0)
     o = new_mesh_object(f"FX_ParticleBit_{kind}", bm, Matrix.Translation((0.0, 0.0, -500.0)), tag="particles")
     bm.free()
     o["fx_kind"] = kind
@@ -52,7 +52,8 @@ def main():
 
     size = hi - lo
     center = at if at is not None else Vector(((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, lo.z))
-    area = float(p.get("area") or max(size.x, size.y, 4.0) * 3.0)
+    # 높은 건물이면 폭만으로는 화면 가운데에만 내린다. 키도 함께 본다
+    area = float(p.get("area") or max(size.x, size.y, size.z, 4.0) * 3.0)
     height = float(p.get("height") or (hi.z - lo.z) + 6.0)
     ground_z = lo.z
 
@@ -105,14 +106,22 @@ def main():
             ps.size_random = 0.6
         else:  # ash: 천천히 떠다니며 가라앉는다
             ps.count = int(p.get("count") or int(area * area * 6))
-            ps.lifetime = frames
-            ps.object_align_factor = (0.0, 0.0, -0.3)
+            ps.lifetime = max(24, int(height / 0.5 * sc.render.fps) + 12)
+            ps.object_align_factor = (0.0, 0.0, -0.5)
             ps.normal_factor = 0.0
             ps.factor_random = 0.5
             ps.brownian_factor = 0.6
             ps.drag_factor = 0.3
             ps.effector_weights.gravity = 0.01
             ps.size_random = 0.7
+        if p.get("lifetime") is not None:
+            ps.lifetime = float(p["lifetime"])
+        if not p.get("start_frame"):
+            # 시작 프레임을 따로 정하지 않았으면 첫 프레임에 이미 온통 내리고 있어야 한다.
+            # 눈은 15m 를 내려오는 데 19초가 걸려, 1프레임부터 뿌리면 짧은 장면에서는 한 송이도 안 보였다
+            pre = int(ps.lifetime)
+            ps.frame_start = start - pre
+            ps.count = int(ps.count * (pre + frames) / float(max(pre, 1))) if not p.get("count") else ps.count
     bm.free()
     ps.count = min(ps.count, int(p.get("count") or 20000))  # 넓은 장면에서 수십만 개가 되는 걸 막는다
     # 사용자가 준 값으로 덮어쓴다 (안 주면 프리셋 그대로)
@@ -131,6 +140,7 @@ def main():
     emitter.show_instancer_for_viewport = False
     mod = emitter.modifiers.new("FX_Particles", "PARTICLE_SYSTEM")
     mod.particle_system.settings = ps
+    mod.particle_system.point_cache.frame_start = int(min(ps.frame_start, 1))
     for orphan in list(bpy.data.particles):
         if orphan.users == 0:
             bpy.data.particles.remove(orphan)

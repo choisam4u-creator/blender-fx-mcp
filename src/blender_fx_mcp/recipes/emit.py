@@ -83,8 +83,8 @@ def main():
     fs.surface_distance = max(0.5, max(size.x, size.y, size.z) * 0.08)
     fs.subframes = 1
     if fire:
-        fs.fuel_amount = 0.5 * power
-        fs.temperature = 1.2
+        fs.fuel_amount = 1.0 * power
+        fs.temperature = 3.0
     fs.use_inflow = False
     fs.keyframe_insert("use_inflow", frame=1)
     fs.use_inflow = True
@@ -96,7 +96,8 @@ def main():
     # 도메인: 대상 폭의 2.5배, 위로는 대상 높이 + 폭의 1.5배 (너무 크면 같은 해상도에서 불이 뭉개진다)
     ground_z = lo.z
     w = max(size.x, size.y, radius * 2) * 2.5 * max(1.0, power ** 0.5)
-    h = (hi.z - lo.z) + max(size.x, size.y, radius * 2) * 1.5 * max(1.0, power ** 0.5)
+    # 공중의 연기·불은 위로 길게 피어오르므로 더 높게(낮으면 천장에 닿아 납작하게 잘린다)
+    h = (hi.z - lo.z) + max(size.x, size.y, radius * 2) * (1.5 if target_name else 3.5) * max(1.0, power ** 0.5)
     bm = bmesh.new()
     bmesh.ops.create_cube(bm, size=1.0)
     for v in bm.verts:
@@ -106,7 +107,7 @@ def main():
     dom.display_type = "WIRE"
     if resolution <= 0:
         # 불이 나는 띠가 격자 몇 칸은 되어야 벽에 불이 붙는다
-        resolution = int(min(128, max(32, round(max(w, h) / max(0.12, radius * 0.30)))))
+        resolution = int(min(128, max(64, round(max(w, h) / max(0.12, radius * 0.30)))))
     resolution = max(16, min(resolution, 256))
 
     dmod = dom.modifiers.new("Fluid", "FLUID")
@@ -130,17 +131,17 @@ def main():
                 setattr(ds, attr, float(p[key]))
             except Exception:
                 pass
+    if p.get("buoyancy_heat") is None:
+        # 뜨거운 만큼 뜨는 힘. 기본값 1 로는 몇 m 짜리 장면에서 불꽃·연기가 1초에 한 칸도 못 올라가 제자리에 뭉쳐 있었다
+        ds.beta = 10.0 if fire else 8.0
     if fire:
-        ds.flame_smoke = 0.8
+        ds.flame_smoke = 1.5
         ds.flame_max_temp = 3.0
-        ds.burning_rate = float(p.get("burn_rate", 0.9))
+        # 천천히 타야 불꽃이 벽에서 떨어져 위로 치솟을 때까지 남아 있는다(0.9 면 벽에 얇게 붙은 채 사라졌다)
+        ds.burning_rate = float(p.get("burn_rate", 0.25))
         ds.flame_vorticity = 0.6
     dom.data.materials.clear()
-    mat = smoke_material(fire, name="FX_EmitSmoke")
-    vol = next((n for n in mat.node_tree.nodes if n.type == "VOLUME_PRINCIPLED"), None)
-    if vol is not None:
-        vol.inputs["Density"].default_value = float(p.get("density", 3.5))
-    dom.data.materials.append(mat)
+    dom.data.materials.append(smoke_material(fire, name="FX_EmitSmoke", density=float(p.get("density", 3.5))))
 
     effectors = 0
     if p.get("smoke_collision"):
@@ -163,4 +164,4 @@ def main():
                 cache_files=cache_files, cache_dir=cache_dir)
 
 
-run_guarded(main)
+run_guarded(in_temp_dir(main))
