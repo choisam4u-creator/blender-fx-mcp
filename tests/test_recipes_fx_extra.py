@@ -183,3 +183,23 @@ def test_day_sky_is_not_washed_out(tmp_path):
     i = ((h - 5) * w + 10) * n  # 왼쪽 아래: 햇빛 받는 잔디
     red, green, blue = px[i:i + 3]
     assert green > red + 15 and green > blue + 15 and green < 190, (red, green, blue)
+
+
+@pytest.mark.app_only
+def test_shallow_water_is_clear_not_black(tmp_path):
+    """바닥에 얇게 깔린 물은 맑아야 한다. 물 두께를 안 정해 주면 EEVEE 가 크게 어림해 밝은 바닥 위의 물이 새까맸다."""
+    from conftest import read_png
+
+    r = run_steps([
+        ("demo_scene", {}),
+        ("water", {"mode": "stream", "at": [-6, 0, 5], "size": 0.5, "direction_deg": 90, "pitch_deg": -10, "speed": 9,
+                   "duration": 22, "frames": 32, "resolution": 48, "cache_dir": str(tmp_path / "cache")}),
+        ("render", {"out_dir": str(tmp_path), "frames": [1, 32], "quality": "smoke", "width": 320, "height": 180}),
+    ], blender=BLENDER)
+    assert all(x["ok"] for x in r), r
+
+    def dark(path):
+        w, h, n, px = read_png(path)
+        return sum(max(px[i:i + 3]) < 80 for i in range(0, w * h * n, n)) / (w * h)
+    dry, wet = (dark(p) for p in r[2]["paths"])
+    assert wet < dry + 0.001, (dry, wet)
