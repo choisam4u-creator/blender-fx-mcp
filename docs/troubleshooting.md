@@ -219,9 +219,9 @@ Increase `size`, or raise `resolution` to at least the value in the message. Whe
 > The smoke bake produced nothing.
 
 `resolution` 이나 `frames` 를 줄여 다시 시킵니다. 디스크가 가득 찼으면 `clear_caches` 로 캐시를 비웁니다.
-`pip install bpy` 로 만든 파이썬에서는 Mantaflow 유체가 깨져 있어 항상 실패합니다. 블렌더 앱을 쓰세요(`CONTRIBUTING.md` 참고).
-Lower `resolution` or `frames` and try again; free disk space with `clear_caches`. Mantaflow fluids are broken in the
-`pip install bpy` module, so use the Blender app (see `CONTRIBUTING.md`).
+`pip install bpy` 로 만든 파이썬(개발용 `blender-fx-headless`)은 bpy 5.2 이상이어야 유체가 됩니다. 그 아래 판은 블렌더 앱을 쓰세요(`CONTRIBUTING.md` 참고).
+Lower `resolution` or `frames` and try again; free disk space with `clear_caches`. With a `pip install bpy`
+Python (`blender-fx-headless`, for development) fluids need bpy 5.2 or newer; below that, use the Blender app (see `CONTRIBUTING.md`).
 
 > 디스크 여유가 0.4GB 뿐이라 굽기를 시작하지 않았습니다(물·연기 캐시는 수 GB).
 > Only 0.4GB of disk space is left, so the bake was not started (water and smoke caches take several GB).

@@ -187,3 +187,16 @@ def test_nonzero_exit_after_all_results_is_failure(tmp_path, fake_blender, steps
     assert 'FX_RESULT {"n": 0}' in msg
     script = (tmp_path / "argv.txt").read_text(encoding="utf-8").split()[-1]
     assert not os.path.exists(script)
+
+
+def test_bpy_wheel_script_is_wrapped_with_the_fluid_repair(tmp_path, fake_blender):
+    """bpy 휠이면 유체를 되살리는 코드가 레시피보다 먼저, 정리 없이 끝내는 줄이 맨 뒤에 온다. 블렌더 앱에는 붙지 않는다."""
+    body = 'print(\'FX_RESULT {"ok": true}\')'
+    wheel = fake_blender(body, name="python3-bpy")
+    headless.run_steps([("reset", {})], blender=wheel)
+    script = (tmp_path / "script.py").read_text(encoding="utf-8")
+    compile(script, "script.py", "exec")
+    assert script.index("restore_manta_inheritance']()") < script.index("def main()") < script.index("leave_without_teardown']()")
+    app = fake_blender(body, name="blender")
+    headless.run_steps([("reset", {})], blender=app)
+    assert "manta" not in (tmp_path / "script.py").read_text(encoding="utf-8")

@@ -1363,7 +1363,7 @@ def test_error_message_rules_name_real_tests(bounds):
 @pytest.mark.skipif(sys.platform == "win32" or shutil.which("bash") is None, reason="bash 스크립트(Linux·Mac)")
 @pytest.mark.parametrize("name,expected", [
     (None, "BPY_WHEEL 파일이 없습니다"),
-    ("bpy-4.5.0-cp311-cp311-manylinux_2_28_x86_64.whl", "bpy 5.0.1 휠이 아닙니다"),
+    ("bpy-4.5.0-cp311-cp311-manylinux_2_28_x86_64.whl", "bpy 5.2.6 휠이 아닙니다"),
 ])
 def test_bpy_script_rejects_a_wrong_wheel_before_doing_anything(tmp_path, name, expected):
     """BPY_WHEEL(이미 받은 휠)이 없거나 다른 판이면 가상환경을 만들기 전에 다음 할 일과 함께 멈춘다."""
