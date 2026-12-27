@@ -1,6 +1,6 @@
 # 변경 이력
 
-## [0.8.0] - 2026-12-27
+## [0.8.0] - 2026-12-28
 
 Python 3.10 을 빼면서 버전 네 곳(`pyproject.toml`·`__init__.py`·`server.json.example`·`CITATION.cff`)과 `uv.lock` 을 0.8.0 으로 올렸다.
 
