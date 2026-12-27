@@ -84,6 +84,7 @@
 **고침**
 - 유체(물·연기·불) 시험 5개를 PR 마다 돌린다. `pip install bpy` 휠의 Mantaflow 클래스는 상속이 풀려 있어(`LevelsetGrid.setConst` 없음) 굽기가 늘 중단됐고, 그래서 CI 에서 계속 건너뛰었다.
   `bpy_wheel_fluid.py` 가 프로세스 메모리에서 상속을 되살린다(5.2.6·5.3.1 휠에서 5개 통과, 5.0.1 은 되살려도 중간에 멈춰 건너뜀). CI 를 지원 판인 bpy 5.2.6(파이썬 3.13)으로 올림
+- 유체를 굽는 레시피의 결과가 가끔 통째로 사라지던 것: Mantaflow 가 C 로 찍는 진행 줄이 중간에 끊긴 자리에 결과 줄이 붙어 서버가 못 알아봤다. 결과 줄을 늘 새 줄에서 시작
 - 도구 실패에 MCP `isError: true` 를 붙임(문장은 그대로 "실패: …" + 해결법 링크). 전에는 실패를 보통 결과로 돌려줘서, 클라이언트·AI 가
   첫 낱말("실패:")을 읽어야만 실패인 줄 알았다. `examples/first_render.py` 도 `is_error` 로 판단(0.7.0 까지의 서버를 위해 문장 머리 검사는 남김)
 - `release_check.py` 파일 점검에 Mac 실측 한 줄: `docs/test-reports/latest.md` 의 종합이 FAIL 이거나 날짜가 30일 넘게 오래됐으면 "Mac 에서 `scripts/mac_report.py` 를 다시"(release.yml 의 태그 점검도 같은 함수라 실제 블렌더 결과 없이 출시되지 않음). maintenance 출시 절차 2단계 한/영.

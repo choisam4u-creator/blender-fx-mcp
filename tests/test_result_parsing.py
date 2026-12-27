@@ -68,3 +68,14 @@ def test_fuzz_harness_and_workflow_are_wired():
     for seed in (ROOT / "fuzz" / "corpus").iterdir():  # 시드는 실제 응답 꼴: 파서가 결과로 읽는다
         text = seed.read_text(encoding="utf-8")
         assert server.parse_results(text) or isinstance(json.loads(text), dict), seed.name
+
+
+def test_result_line_survives_a_half_written_progress_line(capfd):
+    """유체 굽기의 진행 줄은 C 버퍼라 줄 중간에서 끊긴 채 나올 수 있다. 결과 줄이 그 뒤에 붙으면 안 된다."""
+    common = (ROOT / "src/blender_fx_mcp/recipes/_common.py").read_text(encoding="utf-8")
+    body = common[common.index("def emit_result("):common.index("def run_guarded(")]
+    scope = {"json": json}
+    exec(body, scope)
+    print("bake: fra", end="", flush=True)
+    scope["emit_result"](ok=True, step=3)
+    assert server.parse_results(capfd.readouterr().out) == [{"ok": True, "step": 3}]
