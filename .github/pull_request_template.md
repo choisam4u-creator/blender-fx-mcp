@@ -16,7 +16,7 @@
 - [ ] `recipes/*.py` 가 `run_guarded(main)` 으로 끝남 / ends with `run_guarded(main)`
 - [ ] `headless.py` 의 `STEPS` 에 단계 + `tests/` 에 픽셀까지 보는 시험 / a `STEPS` entry in `headless.py` and a test that checks the rendered pixels
 - [ ] README 의 도구 표 두 곳(`## 도구 목록`, `## English`)에 도구 이름 / tool name in both README tool tables
-- [ ] 앱에서만 도는 기능(Mantaflow 등)이면 `@pytest.mark.app_only` / mark Blender-app-only tests with `@pytest.mark.app_only`
+- [ ] 유체(Mantaflow)를 쓰는 시험이면 `@pytest.mark.app_only` / mark tests that use fluids (Mantaflow) with `@pytest.mark.app_only`
 
 ## 블렌더에서 확인한 것 / Tested in Blender
 

@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: MIT
 # 블렌더 앱 없이 `pip install bpy` 로 레시피 시험을 돌린다(Linux 클라우드 회차·CI 의 recipe-tests-bpy 작업과 같은 방법).
-# 개발용 .venv 를 건드리지 않게 따로 가상환경(.venv-bpy)을 만든다. 유체(`app_only`) 시험은 tests/conftest.py 가 건너뛴다.
+# 개발용 .venv 를 건드리지 않게 따로 가상환경(.venv-bpy)을 만든다. 유체(`app_only`) 시험까지 모두 돈다(휠에서 깨진 Mantaflow 는 bpy_wheel_fluid.py 가 되살린다).
 #
 #   scripts/bpy_tests.sh                       # 전체 시험
 #   scripts/bpy_tests.sh tests/test_recipes_v06.py -k shatter   # pytest 인자를 그대로 넘김
-#   BPY_WHEEL=~/Downloads/bpy-5.0.1-cp311-cp311-manylinux_2_28_x86_64.whl scripts/bpy_tests.sh   # 이미 받은 휠로(내려받기 없이)
+#   BPY_WHEEL=~/Downloads/bpy-5.2.6-cp313-cp313-manylinux_2_28_x86_64.whl scripts/bpy_tests.sh   # 이미 받은 휠로(내려받기 없이)
 #
 # bpy 휠은 처음 한 번 크게 받는다(Linux 휠 356MB, 2026-10-16 클라우드 실측은 아래 BPY_NOTICE). 두 번째부터는 uv 캐시에서 깔려 빠르다.
 # BPY_WHEEL 은 파일 이름이 bpy-<BPY_VERSION>- 로 시작해야 한다(CI 와 같은 판).
@@ -13,8 +13,8 @@
 # 필요한 것: uv, Linux x86_64, libEGL(소프트웨어 Mesa). 없으면 설치 명령을 알려 주고 멈춘다.
 set -euo pipefail
 
-BPY_VERSION="5.0.1"
-PYTHON_VERSION="3.11"
+BPY_VERSION="5.2.6"
+PYTHON_VERSION="3.13"
 VENV=".venv-bpy"
 BPY_NOTICE="내려받기 356MB·설치 뒤 약 1GB, 클라우드 컨테이너에서 받기 약 3분·깔기 12초, 느린 망에서는 20분 넘게"
 

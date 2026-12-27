@@ -1,10 +1,10 @@
-# `pip install bpy` 로 받은 bpy 모듈(Linux, 5.0.1 · 4.5.14 LTS · 4.2.23 LTS 모두 같음)은 블렌더 앱과 달리 일부 기능이 깨져 있다.
-#  - Mantaflow(연기·불·물·먼지): 파이썬 바인딩에 `LevelsetGrid.setConst` 가 없어 프로세스가 중단된다
-#  (리지드바디 접착 세그폴트는 bpy 결함이 아니라 레시피 쪽 원인이었다 — 활성 객체 없이 constraint_add 를 불러서. 2026-10-05 수정)
-# 그래서 BLENDER_FX_BLENDER 가 bpy 를 설치한 파이썬이면 `app_only` 표시 시험(유체 5개)만 건너뛴다.
-# 블렌더 앱으로는 전부 돈다(GitHub Actions 에서는 손으로 돌리는 app-tests 작업). BLENDER_FX_FORCE_ALL=1 이면 bpy 로도 전부 돌린다(원인 조사용).
+# `pip install bpy` 로 받은 bpy 모듈은 Mantaflow(연기·불·물) 바인딩이 깨져 있다(`LevelsetGrid.setConst` 가 없어 프로세스가 중단된다).
+# 5.2 이상 휠에서는 headless.py 가 src/blender_fx_mcp/bpy_wheel_fluid.py 로 되살려 유체 시험(`app_only`)까지 모두 돈다.
+# 그 아래 휠은 되살려도 굽기 스크립트가 중간에 멈춰(5.0.1 실측: `flags_s2` 없음) 건너뛴다. BLENDER_FX_FORCE_ALL=1 이면 그래도 돌린다(원인 조사용).
+# (리지드바디 접착 세그폴트는 bpy 결함이 아니라 레시피 쪽 원인이었다 — 활성 객체 없이 constraint_add 를 불러서. 2026-10-05 수정)
 import os
 import stat
+import subprocess
 import sys
 from pathlib import Path
 
@@ -13,14 +13,26 @@ import pytest
 from blender_fx_mcp.headless import find_blender, is_bpy_python
 
 
+FLUID_WHEEL = (5, 2)  # 유체를 되살릴 수 있는 가장 낮은 bpy 휠
+
+
+def wheel_version(python):
+    """bpy 를 깐 파이썬의 블렌더 판 (큰, 작은). bpy 를 불러오면 느려서(1초쯤) 깔린 꾸러미 정보만 읽는다."""
+    out = subprocess.run([python, "-c", "from importlib.metadata import version; print(version('bpy'))"],
+                         capture_output=True, text=True, timeout=60).stdout.strip()
+    return tuple(int(x) for x in out.split(".")[:2]) if out else (0, 0)
+
+
 def pytest_collection_modifyitems(config, items):
+    fluid = [item for item in items if "app_only" in item.keywords]
     blender = find_blender()
-    if not blender or not is_bpy_python(blender) or os.environ.get("BLENDER_FX_FORCE_ALL") == "1":
+    if not fluid or not blender or not is_bpy_python(blender) or os.environ.get("BLENDER_FX_FORCE_ALL") == "1":
         return
-    skip = pytest.mark.skip(reason="bpy 모듈에서 깨지는 기능(유체)이라 건너뜀 — 블렌더 앱에서는 돈다")
-    for item in items:
-        if "app_only" in item.keywords:
-            item.add_marker(skip)
+    if wheel_version(blender) >= FLUID_WHEEL:
+        return
+    skip = pytest.mark.skip(reason="5.2 보다 낮은 bpy 휠에서는 유체가 깨져 건너뜀 — 블렌더 앱이나 bpy 5.2 이상에서 돈다")
+    for item in fluid:
+        item.add_marker(skip)
 
 
 @pytest.fixture(autouse=True)

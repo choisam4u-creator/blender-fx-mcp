@@ -49,13 +49,13 @@ packages = ["src/blender_fx_mcp"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-markers = ["app_only: 블렌더 앱에서만 도는 시험(Mantaflow 유체). bpy 모듈로는 건너뛴다"]
+markers = ["app_only: 유체(Mantaflow) 시험. 블렌더 앱이나 5.2 이상 bpy 휠에서 돈다(그 아래 휠에서는 건너뛴다)"]
 
 [tool.mypy]
 # 서버 쪽 타입 검사(CI lint, 판은 CONTRIBUTING 표). 레시피는 블렌더 안에서 bpy 와 앞에 붙는 PARAMS·_common.py 로 돌아 따로 본다(bpy 시험).
 python_version = "3.11"
 files = ["src/blender_fx_mcp"]
-exclude = ["^src/blender_fx_mcp/recipes/"]
+exclude = ["^src/blender_fx_mcp/recipes/", "^src/blender_fx_mcp/bpy_wheel_fluid\\.py$"]
 check_untyped_defs = true
 warn_unused_ignores = true
 
@@ -76,7 +76,7 @@ extend-select = ["B", "SIM115", "RUF059"]
 [tool.coverage.run]
 source = ["blender_fx_mcp"]
 # 레시피는 블렌더 안에서 문자열로 실행되므로 파이썬 커버리지로 잴 수 없다. 서버 쪽만 잰다.
-omit = ["*/blender_fx_mcp/recipes/*"]
+omit = ["*/blender_fx_mcp/recipes/*", "*/blender_fx_mcp/bpy_wheel_fluid.py"]
 
 [tool.coverage.report]
 # 스크립트로 직접 돌릴 때만 타는 줄(시험은 main() 을 부른다)

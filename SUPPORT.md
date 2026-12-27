@@ -30,7 +30,7 @@ Bugs without repro info (doctor output, Blender version, tool and arguments) wai
 | 대상 / Component | 판 / Version | 상태 / Status |
 |---|---|---|
 | 블렌더 / Blender | 5.2 LTS | 지원 — 실제 앱으로 전체 시험 / supported, full test suite on the real app |
-| 블렌더 / Blender | 5.0 (`bpy` 5.0.1 모듈 / module) | CI 의 레시피 시험용(유체 제외) / CI recipe tests only, fluids excluded |
+| 블렌더 / Blender | 5.2 (`bpy` 5.2.6 모듈 / module) | CI 가 PR 마다 레시피 시험 전부(유체 포함) / CI runs every recipe test on each PR, fluids included |
 | 블렌더 / Blender | 4.x 이하 / older | 확인 안 함 / untested |
 | 파이썬 / Python | 3.11, 3.12, 3.13, 3.14 | 지원 — CI 가 3.11·3.12·3.13·3.14 를 모두 돌림 / supported, CI runs 3.11, 3.12, 3.13, 3.14 |
 | 운영체제 / OS | macOS·Linux·Windows | 지원 — CI 가 서버 시험을 macOS, Linux, Windows 에서 돌림(레시피 시험은 Linux bpy·Mac 앱) / supported, CI runs server tests on macOS, Linux, Windows (recipe tests: Linux bpy, Mac app) |

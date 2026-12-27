@@ -96,6 +96,14 @@ def blender_command(exe: str, script: str) -> list[str]:
 CLEAN_SCENE = "import bpy\nfor _o in list(bpy.data.objects):\n    bpy.data.objects.remove(_o, do_unlink=True)\n"
 
 
+# bpy 휠에서만 앞뒤에 붙인다. 이름 하나(_fx_fluid)만 만들어 레시피의 이름과 섞이지 않게 한다
+def with_wheel_fluids(code: str) -> str:
+    """bpy 휠로 돌릴 스크립트에 유체를 되살리는 앞부분과, 끝날 때 죽지 않게 하는 뒷부분을 붙인다."""
+    source = (Path(__file__).parent / "bpy_wheel_fluid.py").read_text(encoding="utf-8")
+    return (f"import bpy\n_fx_fluid = {{}}\nexec({source!r}, _fx_fluid)\n_fx_fluid['restore_manta_inheritance']()\n"
+            + code + "\n_fx_fluid['leave_without_teardown']()\n")
+
+
 def run_steps(steps: list[tuple[str, dict]], blender: str | None = None, timeout: float = 1800.0,
               clean: bool = True, extra_code: str = "") -> list[dict]:
     """레시피 여러 개를 블렌더 한 번 실행으로 돌리고 FX_RESULT 목록을 돌려준다.
@@ -105,6 +113,8 @@ def run_steps(steps: list[tuple[str, dict]], blender: str | None = None, timeout
         raise FileNotFoundError("블렌더 실행 파일을 못 찾았습니다. BLENDER_FX_BLENDER 환경변수로 경로를 알려주세요.")
     code = (CLEAN_SCENE if clean else "") + (extra_code + "\n" if extra_code else "") \
         + "\n".join(build_code(r, p) for r, p in steps)
+    if is_bpy_python(blender):
+        code = with_wheel_fluids(code)
     with tempfile.NamedTemporaryFile("w", suffix=".py", delete=False, encoding="utf-8") as f:
         f.write(code)
         script = f.name
