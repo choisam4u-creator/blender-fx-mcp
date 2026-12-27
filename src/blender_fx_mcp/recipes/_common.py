@@ -827,9 +827,12 @@ def boolean_chunks(target, cell_objects, materials, coll, name_prefix, use_self=
     src.name = f"FX_Src_{target.name}"
     src[FX_TAG] = "cell"
     link(src)
+    # materials.clear() 는 모든 면의 재질 번호를 0 으로 되돌린다(창문 유리·여러 재질 모델의 색이 사라지던 원인). 번호를 되살린다
+    slots = [p.material_index for p in src.data.polygons]
     src.data.materials.clear()
     for m in materials:
         src.data.materials.append(m)
+    src.data.polygons.foreach_set("material_index", slots)
     mod = src.modifiers.new("FX_Bool", "BOOLEAN")
     mod.operation = "INTERSECT"
     mod.use_self = bool(use_self)

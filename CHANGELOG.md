@@ -10,6 +10,11 @@
 *Breaking*
 - Python 3.11 or newer is required. Python 3.10 reached end of life in 2026-10; 0.7.0 is the last release that supports it.
 
+*Pictures that match the words* (found by rendering every effect in Blender 5.2.6 and looking at it)
+- **`destroy` collapses instead of bursting.** The pieces' collision margin sat outside their hulls, so neighbours started 4 cm inside each other and
+  shot apart on impact (a 3-floor building rose up to 5.4 m). The margin now goes inside the hull and the same hit raises pieces by 0.1 m; `max_rise_m` reports it.
+- **Pieces keep all materials of the model.** Fracturing reset every face to the first material, so window glass and multi-material models turned one colour. `surface_materials` lists what survived.
+
 *Fixes*
 - **A failed call leaves the scene as it was.** A misspelled target no longer deletes the previous explosion or fire (`explode`, `emit`);
   `water` no longer deletes the previous water and resets the frame range before its checks; `destroy` stops on a mesh without faces before touching
@@ -78,6 +83,11 @@
 - ⚠️ Python 3.11 이상이 필요합니다. Python 3.10 은 2026-10 에 지원이 끝나(EOL) 약속대로 뺐습니다(0.7.0 이 3.10 을 지원한 마지막 판).
   `requires-python`·분류자·ruff `target-version`·CI 행렬·`uv.lock`·SUPPORT·README 배지·architecture·maintenance 를 함께 고침. 3.10 에서만 쓰던
   간접 의존성 `exceptiongroup` 이 빠져 제3자 라이선스 표도 39개. 시험의 `importorskip("tomllib")` 는 보통 import 로
+
+**그림이 말과 맞게** (2026-12-27, 블렌더 5.2.6 으로 효과를 하나씩 렌더해 눈으로 보고 고침)
+- `destroy`: 무너지지 않고 위로 터지던 것. `use_margin` 을 켜면 충돌 여유 2cm 가 볼록 껍질 바깥에 붙어 맞닿은 조각이 처음부터 4cm 파고든 상태였다. 끄면 블렌더가 껍질 안쪽에 넣는다
+  (3층 건물 120조각, 왼쪽 충격: 최대 상승 5.40m → 0.09m). 결과에 `max_rise_m`
+- `destroy`: 조각에서 둘째 재질부터 사라지던 것. `materials.clear()` 가 면의 재질 번호를 모두 0 으로 되돌렸다. 결과에 `surface_materials`
 
 **고침**
 - 도구 실패에 MCP `isError: true` 를 붙임(문장은 그대로 "실패: …" + 해결법 링크). 전에는 실패를 보통 결과로 돌려줘서, 클라이언트·AI 가
