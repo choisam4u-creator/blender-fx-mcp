@@ -13,7 +13,7 @@ Python 3.10 을 빼면서 버전 네 곳(`pyproject.toml`·`__init__.py`·`serve
 - **`destroy` collapses instead of bursting.** The pieces' collision margin sat outside their hulls, so neighbours started 4 cm inside each other and
   shot apart on impact (a 3-floor building rose up to 5.4 m). The margin now goes inside the hull and the same hit raises pieces by 0.1 m; `max_rise_m` reports it.
 - **Pieces keep all materials of the model.** Fracturing reset every face to the first material, so window glass and multi-material models turned one colour. `surface_materials` lists what survived.
-- **Fire and explosions look like fire.** Brightness follows the simulated flame instead of an even glow, flames rise off the wall instead of hugging it, smoke rises,
+- **Fire and explosions look like fire.** Brightness follows the simulated flame instead of an even glow, flames rise off the wall instead of hugging it (a plain box without openings still shows little fire on its front face), smoke rises,
   the fireball has detail, and an automatic camera backs off to fit the blast (a view set with `camera` or by hand is kept).
 - **Snow, rain and ash fall from frame 1** (a 48-frame snow scene had no visible flake), over the whole view; `start_frame` still starts them later. `cloth_flag` flies out and ripples (it sagged against the pole; `reach` reports it).
 - **Water, sea and sky.** Clear liquids refract what is behind them (a thin puddle on a light floor is clear, not black) and no longer climb an invisible wall at the edge of the simulation; `ocean` is smooth, reaches the horizon and is seen from the water;
