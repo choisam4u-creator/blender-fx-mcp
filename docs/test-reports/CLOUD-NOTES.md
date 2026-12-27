@@ -5,10 +5,12 @@
 한 번에 돌려 `latest.md` 를 새로 쓰려면 `uv run python scripts/mac_report.py`(결과 확인 뒤 커밋). 클라우드 회차는 그 FAIL 부터 고친다.
 
 ```sh
-uv sync && uv run pytest -q && uv run python scripts/mac_report.py   # 전체 통과 뒤 latest.md 를 새로 써 커밋(새: release_check 가 10/1 FAIL·30일 넘은 latest.md 를 FAIL 로)
+uv sync && uv run pytest -q   # 전체 통과(블렌더 앱으로)
 uv run blender-fx-first-render && uv run blender-fx-first-render --help   # 블렌더 Connect 뒤: 끝에 PNG 경로·'결과 보기: open …' 줄, 그 명령으로 열리는지
-uv run python scripts/release_check.py && gh auth status && uv run python scripts/triage_report.py --all   # '미출시' 1줄만 FAIL, CI 칸에 '흔들림' 줄이 실제 응답으로 나오는지
 ```
+
+이 목록에 `mac_report.py` 와 `release_check.py` 는 넣지 않는다. 앞의 것은 자기 자신을 끝없이 다시 부르고, 뒤의 것은 `latest.md` 가 PASS 여야 통과하므로
+여기서 돌리면 보고서가 언제나 FAIL 이 된다. `latest.md` 를 커밋한 뒤 `uv run python scripts/release_check.py --build --tag vX.Y.Z` 를 따로 돌린다.
 
 ## 2026-10-18 (27회차)
 

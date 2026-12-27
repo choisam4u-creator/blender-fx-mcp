@@ -1,9 +1,8 @@
 # 변경 이력
 
-## 0.8.0 — 미출시 (준비 중)
+## [0.8.0] - 2026-12-27
 
-0.7.0 은 2026-10-11 PyPI 에 올라감. 이 절은 다음 판에 들어갈 변경을 모은다. Python 3.10 을 빼면서 버전 네 곳(`pyproject.toml`·`__init__.py`·
-`server.json.example`·`CITATION.cff`)과 `uv.lock` 을 0.8.0 으로 올렸다. 날짜는 출시 때 붙인다(그전까지 `release_check.py` 는 "미출시" 한 줄만 실패).
+Python 3.10 을 빼면서 버전 네 곳(`pyproject.toml`·`__init__.py`·`server.json.example`·`CITATION.cff`)과 `uv.lock` 을 0.8.0 으로 올렸다.
 
 **English summary**
 
