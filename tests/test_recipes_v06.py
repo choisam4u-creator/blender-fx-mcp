@@ -38,6 +38,34 @@ def test_voronoi_conserves_volume(tmp_path):
         assert d["pieces"] >= 55, d
 
 
+def test_collapse_does_not_burst_upward():
+    """맞은 건물은 무너져야지 터져 솟으면 안 된다. 조각의 충돌 여유가 바깥으로 붙으면 처음부터 서로 파고들어
+    맞는 순간 위로 5.4m 솟았다(블렌더 5.2.6 실측). 여유를 안쪽에 넣으면 0.1m 다."""
+    results = run_steps([
+        ("demo_scene", {"style": "plain"}),
+        ("destroy", {"target": "Building", "pieces": 60, "frames": 48, "impact": "left", "dust": "none"}),
+        ("demo_scene", {"style": "plain"}),
+        ("destroy", {"target": "Building", "pieces": 60, "frames": 48, "impact": "none", "hold_until": 6, "dust": "none"}),
+    ], blender=BLENDER)
+    for r in results:
+        assert r["ok"], r
+    hit, released = results[1], results[3]
+    assert hit["moved_ratio"] > 0.5 and hit["max_fall_m"] > 1.0, hit
+    assert hit["max_rise_m"] < 0.5, hit
+    assert released["max_rise_m"] < 0.2, released  # 아무것도 안 때리고 물리만 켜면 거의 그대로 서 있어야 한다
+
+
+def test_pieces_keep_every_surface_material():
+    """창문 유리처럼 둘째 재질도 조각에 남아야 한다(조각낼 때 모두 첫 재질로 바뀌던 결함)."""
+    results = run_steps([
+        ("demo_scene", {"style": "windows"}),
+        ("destroy", {"target": "Building", "pieces": 40, "frames": 12, "dust": "none"}),
+    ], blender=BLENDER)
+    for r in results:
+        assert r["ok"], r
+    assert results[1]["surface_materials"] == ["FX_Concrete", "FX_Glass"], results[1]
+
+
 def test_focus_concentrates_chunks(tmp_path):
     """맞은 곳에 조각이 몰리면 그쪽 조각이 더 작아진다."""
     common = dict(target="Building", pieces=80, frames=12, dust="none", seed=5, impact="left")
