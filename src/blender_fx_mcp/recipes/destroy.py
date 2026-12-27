@@ -317,6 +317,10 @@ def main():
         vol = max(float(o.get("fx_volume", 0.0)), 1e-6)
         rb.mass = max(0.2, density * vol)
         rb.collision_shape = shape
+        # 충돌 모양은 조각의 원본 메시에서 읽는다. 기본값(DEFORM)은 모디파이어를 계산한 메시를 읽는데, 먼지 파티클이 있으면
+        # 블렌더가 그 메시를 다른 스레드에서 다시 만드는 중일 수 있어 굽다가 가끔 꺼진다(실측: 20번에 1번 세그폴트).
+        # 조각에는 모양을 바꾸는 모디파이어가 없어 결과는 같다
+        rb.mesh_source = "BASE"
         rb.friction = friction
         rb.restitution = bounce
         # use_margin 을 켜면 여유가 볼록 껍질 바깥으로 붙어, 맞닿은 조각이 처음부터 서로 파고든 상태가 된다.

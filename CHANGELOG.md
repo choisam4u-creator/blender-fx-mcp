@@ -12,6 +12,8 @@ Python 3.10 을 빼면서 버전 네 곳(`pyproject.toml`·`__init__.py`·`serve
 *Pictures that match the words* (found by rendering every effect in Blender 5.2.6 and looking at it)
 - **`destroy` collapses instead of bursting.** The pieces' collision margin sat outside their hulls, so neighbours started 4 cm inside each other and
   shot apart on impact (a 3-floor building rose up to 5.4 m). The margin now goes inside the hull and the same hit raises pieces by 0.1 m; `max_rise_m` reports it.
+  With dust on, about one bake in twenty also crashed Blender (0.7.0 too): the collision shape was read from a mesh that another thread was
+  rebuilding for the dust particles. Pieces now read their own mesh; the motion is the same.
 - **Pieces keep all materials of the model.** Fracturing reset every face to the first material, so window glass and multi-material models turned one colour. `surface_materials` lists what survived.
 - **Fire and explosions look like fire.** Brightness follows the simulated flame instead of an even glow, flames rise off the wall instead of hugging it (a plain box without openings still shows little fire on its front face), smoke rises,
   the fireball has detail, and an automatic camera backs off to fit the blast (a view set with `camera` or by hand is kept).
@@ -101,6 +103,8 @@ Python 3.10 을 빼면서 버전 네 곳(`pyproject.toml`·`__init__.py`·`serve
 - `sky="procedural"`: 블렌더 5 의 바뀐 이름(`MULTIPLE_SCATTERING`·`aerosol_density`)에 맞추고 세기를 낮춤, 태양 원반을 꺼 그림자가 두 방향으로 지지 않게. 조명도 하늘도 없는 장면에는 낮 하늘을 깐다. 바닥은 480m 로 넓혀 모서리가 안 보인다
 
 **고침**
+- `destroy` 에 먼지를 켜면 굽는 도중 가끔 블렌더가 꺼지던 문제(0.7.0 에도 있음, bpy 5.2.6 실측 20번에 1번쯤 세그폴트). 충돌 모양을 읽는 메시를
+  먼지 파티클이 다른 스레드에서 다시 만들고 있었다. 이제 조각의 원본 메시에서 읽는다(움직임은 같음, 고친 뒤 300번 모두 정상)
 - 유체(물·연기·불) 시험 5개를 PR 마다 돌린다. `pip install bpy` 휠의 Mantaflow 클래스는 상속이 풀려 있어(`LevelsetGrid.setConst` 없음) 굽기가 늘 중단됐고, 그래서 CI 에서 계속 건너뛰었다.
   `bpy_wheel_fluid.py` 가 프로세스 메모리에서 상속을 되살린다(5.2.6·5.3.1 휠에서 5개 통과, 5.0.1 은 되살려도 중간에 멈춰 건너뜀). CI 를 지원 판인 bpy 5.2.6(파이썬 3.13)으로 올림
 - 유체를 굽는 레시피의 결과가 가끔 통째로 사라지던 것: Mantaflow 가 C 로 찍는 진행 줄이 중간에 끊긴 자리에 결과 줄이 붙어 서버가 못 알아봤다. 결과 줄을 늘 새 줄에서 시작

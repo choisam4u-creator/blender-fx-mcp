@@ -1,10 +1,12 @@
 # 레시피 실제 검증. 블렌더를 백그라운드로 띄워 건물 생성 → 파괴 → 렌더까지 돌린다.
 import os
+import subprocess
 from pathlib import Path
 
 import pytest
 
-from blender_fx_mcp.headless import find_blender, run_steps
+from blender_fx_mcp.headless import CLEAN_SCENE, blender_command, find_blender, run_steps
+from blender_fx_mcp.server import build_code, parse_results
 
 BLENDER = find_blender()
 pytestmark = pytest.mark.skipif(BLENDER is None, reason="블렌더 실행 파일이 없어 건너뜀")
@@ -107,3 +109,28 @@ def test_reset_restores_original(tmp_path):
     assert listing["chunk_count"] == 0
     building = next(o for o in listing["objects"] if o["name"] == "Building")
     assert building["hidden"] is False
+
+
+# 먼지 파티클이 붙은 조각들이 충돌 모양을 어느 메시에서 읽는지
+DUSTY_REPORT = '''
+import bpy as _bpy, json as _json
+_dusty = [o for o in _bpy.data.objects if o.rigid_body and any(m.type == "PARTICLE_SYSTEM" for m in o.modifiers)]
+print("FX_RESULT " + _json.dumps(dict(dusty=len(_dusty), sources=sorted({o.rigid_body.mesh_source for o in _dusty}))))
+'''
+
+
+# 충돌 모양을 모디파이어를 계산한 메시(DEFORM)에서 읽으면, 먼지 파티클 때문에 다른 스레드가 다시 만드는 중인 메시를 건드려
+# 굽다가 20번에 1번쯤 세그폴트로 꺼졌다. 가끔만 나므로 여러 번 돌리는 대신 그 조건이 없는지 본다
+@pytest.mark.parametrize("collision", ["convex", "mesh"])
+def test_dusty_chunks_do_not_read_a_mesh_being_rebuilt(tmp_path, collision):
+    destroy = {"target": "Building", "pieces": 8, "frames": 14, "dust": "low", "collision": collision}
+    code = CLEAN_SCENE + build_code("demo_scene", {}) + "\n" + build_code("destroy", destroy) + DUSTY_REPORT
+    script = tmp_path / "dusty.py"
+    script.write_text(code, encoding="utf-8")
+    proc = subprocess.run(blender_command(BLENDER, str(script)), capture_output=True, text=True,
+                          encoding="utf-8", errors="replace", timeout=300)
+    results = parse_results(proc.stdout)
+    assert len(results) == 3, (proc.returncode, proc.stdout[-800:], proc.stderr[-800:])
+    assert results[1]["ok"], results[1]
+    assert results[2]["dusty"] == results[1]["pieces"]
+    assert results[2]["sources"] == ["BASE"]
