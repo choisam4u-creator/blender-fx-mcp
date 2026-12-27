@@ -32,7 +32,7 @@ def emit_result(**data):
     # 끝난 단계의 결과가 남고, run_steps 의 "몇 번째 단계에서 멈춤" 이 실제로 죽은 단계를 가리킨다
     # 앞의 줄바꿈: Mantaflow 는 파이썬이 아니라 C 로 진행 상황을 찍는다. 그 버퍼가 줄 중간에서 비워지면 결과 줄이 그 뒤에 붙어
     # 서버가 못 알아본다(CI 에서 유체 시험이 "결과 4개, 기대 5개" 로 가끔 실패). 늘 새 줄에서 시작하게 한다
-    print("\nFX_RESULT " + json.dumps(data, ensure_ascii=False), flush=True)
+    print("\n" + "FX_RESULT " + json.dumps(data, ensure_ascii=False), flush=True)
 
 
 def run_guarded(fn):
