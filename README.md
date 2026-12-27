@@ -15,9 +15,11 @@
 
 > **말로 시키면 블렌더에서 건물을 부수고, 터뜨리고, 물을 쏴 주는 MCP 서버.** / Tell an AI "collapse it from the left" and Blender does it.
 
-<!-- 결과 GIF 자리: docs/demo-script.md 대본으로 촬영해 docs/media/demo.gif 를 넣은 뒤 아래 줄의 주석을 푼다.
-![결과 GIF 자리 — docs/demo-script.md 대본으로 촬영 후 docs/media/demo.gif 로 교체](docs/media/demo.gif)
--->
+![3층 건물이 왼쪽 충격으로 금이 가고 무너지는 결과 — "노을에, 왼쪽에서 쳐서 콘크리트처럼 무너뜨려, 먼지 많이"](docs/media/demo.gif)
+
+실제 결과입니다. "창문 있는 건물 만들어 → 노을, 로우앵글 → 왼쪽에서 쳐서 무너뜨려, 먼지 많이" 를 도구가 실행했습니다([순서와 값](docs/demo-script.md)). / Real output, not a mock-up.
+
+![다른 효과: 폭발, 불, 노을 바다, 물줄기, 깃발, 눈](docs/media/effects.png)
 
 **처음 한 번 (4단계)** — 단계마다 `blender-fx-doctor` 의 그 줄이 `[OK]` 면 된 것입니다(순서도 doctor 의 "다음 할 일"과 같습니다).
 
