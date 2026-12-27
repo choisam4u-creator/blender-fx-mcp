@@ -11,10 +11,11 @@ README 맨 위의 `docs/media/demo.gif`(무너지는 건물)와 `docs/media/effe
 | 2 | "노을 분위기, 진짜 하늘로, 로우앵글로" | `set_look(preset="sunset", sky="procedural")` → `camera(preset="low")` | 노을 하늘, 올려다보는 구도 |
 | 3 | "왼쪽에서 충격 줘서 콘크리트처럼 무너뜨려, 먼지 많이" | `destroy(target="Building", impact="left", material="concrete", pieces=120, dust="high")` | 금이 가고 무너짐 |
 | 4 | "무너지는 순간 카메라 흔들어" | `camera_shake(frame=12, strength=0.3)` | — |
-| 5 | "영상으로 뽑아 줘" | `render_video(quality="preview", width=1280, height=720)` | `~/blender-fx-output/<실행 폴더>/fx.mp4` |
+| 5 | "영상으로 뽑아 줘" | `render_video(quality="smoke", width=1280, height=720)` | `~/blender-fx-output/<실행 폴더>/fx.mp4` |
 
 먼저 `doctor` 로 연결을 보고 `reset_destroy` 로 이전 결과를 비운다. 슬로모션(`set_timing` 의 `slow_from`)은 파티클에 안 걸려
 조각과 먼지가 따로 놀기 때문에 이 그림에는 쓰지 않았다.
+`render_video` 의 `quality="preview"` 는 하늘과 연기가 안 나오는 빠른 미리보기라 여기서는 `smoke` 로 뽑는다.
 
 ```bash
 ffmpeg -i fx.mp4 -vf "fps=12,scale=720:-1:flags=lanczos,split[a][b];[a]palettegen[p];[b][p]paletteuse=dither=bayer:bayer_scale=3" -loop 0 docs/media/demo.gif
