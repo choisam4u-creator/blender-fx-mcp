@@ -1,4 +1,5 @@
 # FX 보조 기능 검증: 모델 가져오기·내보내기, 카메라, 흔들림, 조명, 타이밍, 불·연기, 파티클, 바람, 바다, 깃발, 캐시 정리
+import json
 import os
 import re
 from pathlib import Path
@@ -203,3 +204,30 @@ def test_shallow_water_is_clear_not_black(tmp_path):
         return sum(max(px[i:i + 3]) < 80 for i in range(0, w * h * n, n)) / (w * h)
     dry, wet = (dark(p) for p in r[2]["paths"])
     assert wet < dry + 0.001, (dry, wet)
+
+
+def test_auto_camera_and_relative_cache_helpers(tmp_path):
+    """렌즈만 바꿔도 손댄 구도로 본다(폭발이 다시 잡아 덮어썼다). 상대 경로 캐시는 임시 폴더가 아니라 원래 작업 폴더 기준이다."""
+    import subprocess
+
+    from blender_fx_mcp.headless import blender_command
+    from blender_fx_mcp.server import RECIPES
+
+    script = tmp_path / "check.py"
+    script.write_text("PARAMS = {'cache_dir': 'cache'}\n" + (RECIPES / "_common.py").read_text(encoding="utf-8") + """
+import json
+bpy.ops.object.camera_add()
+cam = bpy.context.active_object
+frame_camera(cam, Vector((-1, -1, 0)), Vector((1, 1, 2)))
+auto = camera_is_auto(cam)
+cam.data.lens = 85
+out = [auto, camera_is_auto(cam), in_temp_dir(lambda: [PARAMS["cache_dir"], os.getcwd()])(), os.getcwd()]
+print("\\nCHECK " + json.dumps(out), flush=True)
+""", encoding="utf-8")
+    r = subprocess.run(blender_command(BLENDER, str(script)), cwd=tmp_path, capture_output=True, text=True, timeout=120)
+    line = next((x for x in r.stdout.splitlines() if x.startswith("CHECK ")), None)
+    assert line, r.stdout[-800:] + r.stderr[-800:]
+    auto, after_lens, (cache, during), after = json.loads(line[6:])
+    assert auto and not after_lens
+    assert os.path.samefile(os.path.dirname(cache), tmp_path) and os.path.basename(cache) == "cache"
+    assert not os.path.samefile(during, tmp_path) and os.path.samefile(after, tmp_path)
