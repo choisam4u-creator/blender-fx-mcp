@@ -402,11 +402,20 @@ def test_release_notes_for_released_version(capsys):
     assert rn.main(["0.7.0"]) == 0 and capsys.readouterr().out == out  # v 없이도 같다
 
 
+def _unreleased(folder):
+    """맨 위에 미출시 9.8.0 절을 얹은 CHANGELOG 복사본. 실제 판 이름을 박아 두면 그 판을 출시하는 날 시험이 깨진다."""
+    text = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    top = "## 9.8.0 — 미출시 (준비 중)\n\n관리자 메모\n\n**English summary**\n\n*Fixes*\n- Something.\n\n"
+    i = text.index("## ")
+    (folder / "CHANGELOG.md").write_text(text[:i] + top + text[i:], encoding="utf-8")
+    return folder
+
+
 @pytest.mark.parametrize("arg, code, says", [
-    ("v9.9.9", 1, "no 9.9.9 section"), ("v0.8.0", 1, "use --draft"), ("latest", 2, "usage"),
+    ("v9.9.9", 1, "no 9.9.9 section"), ("v9.8.0", 1, "use --draft"), ("latest", 2, "usage"),
 ])
-def test_release_notes_refuses_missing_or_unreleased(capsys, arg, code, says):
-    assert _release_notes().main([arg]) == code
+def test_release_notes_refuses_missing_or_unreleased(tmp_path, capsys, arg, code, says):
+    assert _release_notes().main([arg], root=_unreleased(tmp_path)) == code
     captured = capsys.readouterr()
     assert captured.out == "" and says in captured.err
 
@@ -416,13 +425,13 @@ def test_release_procedure_uses_release_notes_script():
     assert text.count("scripts/release_notes.py vX.Y.Z") >= 2, "출시 절차 한/영 8단계가 이 명령을 써야 함"
 
 
-def test_release_notes_draft_previews_unreleased(capsys):
+def test_release_notes_draft_previews_unreleased(tmp_path, capsys):
     rn = _release_notes()
-    assert rn.main(["--draft", "v0.8.0"]) == 0
+    assert rn.main(["--draft", "v9.8.0"], root=_unreleased(tmp_path)) == 0
     out = capsys.readouterr().out
     assert out.startswith("> 초안 / Draft") and "**English summary**" in out
     assert "pypi.org" not in out and "uvx blender-fx-mcp@" not in out, "아직 PyPI 에 없는 판에 설치 줄"
-    assert "## [0.7.0]" not in out
+    assert "## [" not in out
     assert rn.main(["v0.7.0", "--draft"]) == 0  # 출시된 판은 --draft 여도 평소와 같다
     assert capsys.readouterr().out.rstrip().endswith("`uvx blender-fx-mcp@0.7.0`")
 
@@ -469,6 +478,13 @@ def test_mac_report_writes_latest_md(tmp_path, monkeypatch, capsys):
     assert "| 통과해야 함 |" in text and "## 실패 핵심" in text and "~/x" in text and home not in text
     assert mr.main(["--notes", str(notes), "--dry-run"]) == 0
     assert capsys.readouterr().out.count("print(") >= 2
+
+
+def test_mac_command_list_can_pass():
+    """실제 목록에 자기 자신이나 latest.md 가 PASS 여야 통과하는 점검이 있으면 보고서가 영영 PASS 가 되지 못한다(0.8.0 출시를 막았다)."""
+    mr = _mac_report()
+    commands = [cmd for cmd, _ in mr.mac_commands(mr.NOTES.read_text(encoding="utf-8"))]
+    assert commands and not [c for c in commands if "mac_report" in c or "release_check" in c], commands
 
 
 def test_mac_report_without_command_block(tmp_path):

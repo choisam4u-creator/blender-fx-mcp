@@ -1,9 +1,8 @@
 # 변경 이력
 
-## 0.8.0 — 미출시 (준비 중)
+## [0.8.0] - 2026-12-28
 
-0.7.0 은 2026-10-11 PyPI 에 올라감. 이 절은 다음 판에 들어갈 변경을 모은다. Python 3.10 을 빼면서 버전 네 곳(`pyproject.toml`·`__init__.py`·
-`server.json.example`·`CITATION.cff`)과 `uv.lock` 을 0.8.0 으로 올렸다. 날짜는 출시 때 붙인다(그전까지 `release_check.py` 는 "미출시" 한 줄만 실패).
+Python 3.10 을 빼면서 버전 네 곳(`pyproject.toml`·`__init__.py`·`server.json.example`·`CITATION.cff`)과 `uv.lock` 을 0.8.0 으로 올렸다.
 
 **English summary**
 
@@ -16,7 +15,7 @@
   With dust on, about one bake in twenty also crashed Blender (0.7.0 too): the collision shape was read from a mesh that another thread was
   rebuilding for the dust particles. Pieces now read their own mesh; the motion is the same.
 - **Pieces keep all materials of the model.** Fracturing reset every face to the first material, so window glass and multi-material models turned one colour. `surface_materials` lists what survived.
-- **Fire and explosions look like fire.** Brightness follows the simulated flame instead of an even glow, flames rise off the wall instead of hugging it, smoke rises,
+- **Fire and explosions look like fire.** Brightness follows the simulated flame instead of an even glow, flames rise off the wall instead of hugging it (a plain box without openings still shows little fire on its front face), smoke rises,
   the fireball has detail, and an automatic camera backs off to fit the blast (a view set with `camera` or by hand is kept).
 - **Snow, rain and ash fall from frame 1** (a 48-frame snow scene had no visible flake), over the whole view; `start_frame` still starts them later. `cloth_flag` flies out and ripples (it sagged against the pole; `reach` reports it).
 - **Water, sea and sky.** Clear liquids refract what is behind them (a thin puddle on a light floor is clear, not black) and no longer climb an invisible wall at the edge of the simulation; `ocean` is smooth, reaches the horizon and is seen from the water;
