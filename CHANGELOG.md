@@ -74,7 +74,7 @@
 *Docs*
 - Troubleshooting: "Still on the old version" (clear the uv cache; use the `git+` address only to try unreleased `main`), and "Argument value rejected"
   (the range, choice, order and finite-number errors the server stops before Blender; a test keeps each sentence searchable on the page).
-- README shows a PyPI version badge, and (both languages) a three-line "Getting help": `doctor --issue` → the matching form → reply targets.
+- README shows a real collapse GIF and six effect stills (rendered in Blender 5.2.6; steps and values in `docs/demo-script.md`), a PyPI version badge, and (both languages) a three-line "Getting help": `doctor --issue` → the matching form → reply targets.
 - `docs/maintenance.md` has an eight-step release procedure (bump, check, tag, build, approve, PyPI, registry, release notes), tested against `release.yml`,
   and "Responding to red CI" (fix within the week after 3 days red, or open an issue); `triage_report.py` no longer lets a cancelled run hide a red branch.
 - `docs/registry.md` and `docs/maintenance.md` say to run `release_check.py --tag` before pushing a tag.
@@ -434,7 +434,7 @@
 
 **출시 순서 (샘님 Mac)**
 1. Mac 에서 `uv run pytest -q` 전부 통과(블렌더 앱으로 71개)
-2. 데모 GIF 를 찍어 `docs/media/demo.gif` 로 넣고 README 주석을 푼다(선택)
+2. ~~데모 GIF 를 찍어 `docs/media/demo.gif` 로 넣고 README 주석을 푼다(선택)~~ (0.8.0 에서 넣음)
 3. ~~버전 네 곳을 0.7.0 으로, 이 절의 제목을 날짜로 바꾼다~~ — 클라우드 회차(2026-10-11)에 함
 4. `uv run python scripts/release_check.py --build` 가 모두 OK 인지 본다(버전 네 곳·CHANGELOG 날짜·휠 METADATA)
 5. 태그·PyPI·레지스트리 등록은 `docs/registry.md` 순서대로
