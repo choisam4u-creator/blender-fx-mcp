@@ -10,6 +10,16 @@
 *Breaking*
 - Python 3.11 or newer is required. Python 3.10 reached end of life in 2026-10; 0.7.0 is the last release that supports it.
 
+*Pictures that match the words* (found by rendering every effect in Blender 5.2.6 and looking at it)
+- **`destroy` collapses instead of bursting.** The pieces' collision margin sat outside their hulls, so neighbours started 4 cm inside each other and
+  shot apart on impact (a 3-floor building rose up to 5.4 m). The margin now goes inside the hull and the same hit raises pieces by 0.1 m; `max_rise_m` reports it.
+- **Pieces keep all materials of the model.** Fracturing reset every face to the first material, so window glass and multi-material models turned one colour. `surface_materials` lists what survived.
+- **Fire and explosions look like fire.** Brightness follows the simulated flame instead of an even glow, flames rise off the wall instead of hugging it, smoke rises,
+  the fireball has detail, and an automatic camera backs off to fit the blast (a view set with `camera` or by hand is kept).
+- **Snow, rain and ash fall from frame 1** (a 48-frame snow scene had no visible flake), over the whole view; `start_frame` still starts them later. `cloth_flag` flies out and ripples (it sagged against the pole; `reach` reports it).
+- **Water, sea and sky.** Clear liquids refract what is behind them (a thin puddle on a light floor is clear, not black) and no longer climb an invisible wall at the edge of the simulation; `ocean` is smooth, reaches the horizon and is seen from the water;
+  `sky="procedural"` no longer washes the scene out or casts a second shadow. A scene with no light and an untouched grey background gets a daylight sky.
+
 *Fixes*
 - **A failed call leaves the scene as it was.** A misspelled target no longer deletes the previous explosion or fire (`explode`, `emit`);
   `water` no longer deletes the previous water and resets the frame range before its checks; `destroy` stops on a mesh without faces before touching
@@ -66,7 +76,7 @@
 *Docs*
 - Troubleshooting: "Still on the old version" (clear the uv cache; use the `git+` address only to try unreleased `main`), and "Argument value rejected"
   (the range, choice, order and finite-number errors the server stops before Blender; a test keeps each sentence searchable on the page).
-- README shows a PyPI version badge, and (both languages) a three-line "Getting help": `doctor --issue` → the matching form → reply targets.
+- README shows a real collapse GIF and six effect stills (rendered in Blender 5.2.6; steps and values in `docs/demo-script.md`), a PyPI version badge, and (both languages) a three-line "Getting help": `doctor --issue` → the matching form → reply targets.
 - `docs/maintenance.md` has an eight-step release procedure (bump, check, tag, build, approve, PyPI, registry, release notes), tested against `release.yml`,
   and "Responding to red CI" (fix within the week after 3 days red, or open an issue); `triage_report.py` no longer lets a cancelled run hide a red branch.
 - `docs/registry.md` and `docs/maintenance.md` say to run `release_check.py --tag` before pushing a tag.
@@ -80,6 +90,16 @@
 - ⚠️ Python 3.11 이상이 필요합니다. Python 3.10 은 2026-10 에 지원이 끝나(EOL) 약속대로 뺐습니다(0.7.0 이 3.10 을 지원한 마지막 판).
   `requires-python`·분류자·ruff `target-version`·CI 행렬·`uv.lock`·SUPPORT·README 배지·architecture·maintenance 를 함께 고침. 3.10 에서만 쓰던
   간접 의존성 `exceptiongroup` 이 빠져 제3자 라이선스 표도 39개. 시험의 `importorskip("tomllib")` 는 보통 import 로
+
+**그림이 말과 맞게** (2026-12-27, 블렌더 5.2.6 으로 효과를 하나씩 렌더해 눈으로 보고 고침)
+- `destroy`: 무너지지 않고 위로 터지던 것. `use_margin` 을 켜면 충돌 여유 2cm 가 볼록 껍질 바깥에 붙어 맞닿은 조각이 처음부터 4cm 파고든 상태였다. 끄면 블렌더가 껍질 안쪽에 넣는다
+  (3층 건물 120조각, 왼쪽 충격: 최대 상승 5.40m → 0.09m). 결과에 `max_rise_m`
+- `destroy`: 조각에서 둘째 재질부터 사라지던 것. `materials.clear()` 가 면의 재질 번호를 모두 0 으로 되돌렸다. 결과에 `surface_materials`
+- `fire`·`explode`: 불빛을 온도(Blackbody) 대신 시뮬레이션의 `flame` 값으로. 부력(`beta` 1 → 10)·타는 속도(0.9 → 0.25)를 고쳐 불길이 벽에서 떨어져 치솟는다. 폭발은 노이즈로 결을 더하고, 자동 구도일 때만 카메라가 물러난다
+- `particles`: `start_frame` 을 안 주면 첫 프레임 전부터 내리고 있던 것처럼(눈은 지붕 위에서 땅까지 19초라 짧은 장면에서 안 보였음). 뿌리는 넓이는 대상의 키도 본다
+- `cloth_flag`: 천의 바람 감도를 올리고(힘장 세기는 그대로라 파티클·연기는 영향 없음) 돌풍·미리 계산 30프레임. 결과에 `reach`
+- `ocean`: 부드러운 면, 어두운 청록 재질, 수평선까지 이어지는 테두리, 바다만 있는 장면은 물 위 낮은 구도. `water`: 굴절 재질(물 두께를 격자 두 칸으로 줘 바닥에 깔린 얇은 물도 맑음), 옆벽 열기(`pool` 은 그대로)
+- `sky="procedural"`: 블렌더 5 의 바뀐 이름(`MULTIPLE_SCATTERING`·`aerosol_density`)에 맞추고 세기를 낮춤, 태양 원반을 꺼 그림자가 두 방향으로 지지 않게. 조명도 하늘도 없는 장면에는 낮 하늘을 깐다. 바닥은 480m 로 넓혀 모서리가 안 보인다
 
 **고침**
 - 유체(물·연기·불) 시험 5개를 PR 마다 돌린다. `pip install bpy` 휠의 Mantaflow 클래스는 상속이 풀려 있어(`LevelsetGrid.setConst` 없음) 굽기가 늘 중단됐고, 그래서 CI 에서 계속 건너뛰었다.
@@ -419,7 +439,7 @@
 
 **출시 순서 (샘님 Mac)**
 1. Mac 에서 `uv run pytest -q` 전부 통과(블렌더 앱으로 71개)
-2. 데모 GIF 를 찍어 `docs/media/demo.gif` 로 넣고 README 주석을 푼다(선택)
+2. ~~데모 GIF 를 찍어 `docs/media/demo.gif` 로 넣고 README 주석을 푼다(선택)~~ (0.8.0 에서 넣음)
 3. ~~버전 네 곳을 0.7.0 으로, 이 절의 제목을 날짜로 바꾼다~~ — 클라우드 회차(2026-10-11)에 함
 4. `uv run python scripts/release_check.py --build` 가 모두 OK 인지 본다(버전 네 곳·CHANGELOG 날짜·휠 METADATA)
 5. 태그·PyPI·레지스트리 등록은 `docs/registry.md` 순서대로

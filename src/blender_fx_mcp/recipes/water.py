@@ -18,11 +18,33 @@ LIQUIDS = {
 }
 
 
-def liquid_material(name, color, alpha, emissive=False):
-    mat = simple_material(name, color, roughness=0.05, alpha=alpha)
+def liquid_material(name, color, alpha, thickness, emissive=False):
+    """맑은 액체는 뒤가 굴절돼 비치는 재질로 만든다. 알파로 반투명하게 하면 물이 뿌연 비닐처럼 보이고 점 잡음이 낀다.
+    alpha 는 엔진 없는 빠른 미리보기(워크벤치) 색에만 쓴다. thickness(m)는 EEVEE 가 굴절할 때 쓰는 물 두께."""
+    mat = simple_material(name, color, roughness=0.03)
+    mat.diffuse_color = (*color, alpha)
     b = principled(mat)
-    set_input(b, "Transmission Weight", 0.6 if alpha < 0.95 else 0.0)
+    clear = alpha < 0.95
+    set_input(b, "Transmission Weight", (1.0 if name.endswith("water") else 0.45) if clear else 0.0)
     set_input(b, "IOR", 1.33)
+    if name.endswith("mercury"):
+        set_input(b, "Metallic", 1.0)
+    if clear:
+        # EEVEE 는 이 둘이 켜져 있어야 물 뒤의 물체가 비친다(꺼져 있으면 쇳물처럼 하늘만 비친다)
+        for owner, attr in ((mat, "use_raytrace_refraction"), (scene().eevee, "use_raytracing")):
+            try:
+                setattr(owner, attr, True)
+            except Exception:
+                pass
+        # 두께를 안 주면 EEVEE 가 물 덩어리 크기로 어림해, 바닥에 깔린 얇은 물에서 빛이 바닥 밑으로 새고 새까맣게 보인다
+        out = next(n for n in mat.node_tree.nodes if n.type == "OUTPUT_MATERIAL")
+        if "Thickness" in out.inputs:
+            nodes = mat.node_tree.nodes  # 재질은 이름으로 다시 쓰므로 노드도 하나만 둔다
+            value = nodes.get("FX_Thickness") or nodes.new("ShaderNodeValue")
+            value.name = "FX_Thickness"
+            value.outputs[0].default_value = thickness
+            mat.node_tree.links.new(value.outputs[0], out.inputs["Thickness"])
+            mat.use_thickness_from_shadow = False
     if emissive:
         set_input(b, "Emission Color", (1.0, 0.35, 0.05, 1.0))
         set_input(b, "Emission Strength", 6.0)
@@ -109,7 +131,7 @@ def main():
     else:
         obstacles = [o for o in mesh_objects()
                      if o.get(FX_TAG) not in (*LIQUID_ROLES, "dust", "cell")
-                     and not o.hide_viewport and (mode != "object" or o.name != source_name)]
+                     and not o.get(FX_FAR) and not o.hide_viewport and (mode != "object" or o.name != source_name)]
     # 바닥판은 아주 넓어서 크기 계산에 넣으면 물 공간이 쓸데없이 커진다.
     # 도메인 바닥이 이미 바닥 역할을 하므로 장애물에서도 뺀다.
     ground = next((o for o in bpy.data.objects if o.get(FX_TAG) == "ground"), None)
@@ -216,7 +238,10 @@ def main():
     os.makedirs(cache_dir, exist_ok=True)  # 인자·장면 검사를 다 통과한 뒤에(실패한 호출이 빈 캐시 폴더를 남기지 않게)
     ds.cache_directory = cache_dir
     ds.use_mesh = True
+    # 공간(도메인) 벽은 안 보인다. 막아 두면 물이 허공의 벽에 부딪혀 기어오른다. 채워 둔 물(pool)만 벽이 필요하다
     ds.use_collision_border_top = False
+    for side in ("front", "back", "left", "right"):
+        setattr(ds, f"use_collision_border_{side}", mode == "pool")
     ds.use_fractions = True  # 얇은 장애물도 물을 막는다
     for attr, val in (("mesh_smoothen_pos", int(p.get("smoothing", 2))),
                       ("mesh_smoothen_neg", int(p.get("smoothing", 2))),
@@ -236,8 +261,11 @@ def main():
                 setattr(ds, attr, True)
             except Exception:
                 pass
+    # 유체 표면은 도메인 면의 '부드럽게' 표시를 따른다
+    dom.data.polygons.foreach_set("use_smooth", [True] * len(dom.data.polygons))
     dom.data.materials.clear()
-    dom.data.materials.append(liquid_material(f"FX_Liquid_{liquid}", color, alpha, emissive=(liquid == "lava")))
+    dom.data.materials.append(liquid_material(f"FX_Liquid_{liquid}", color, alpha, voxel * 2, emissive=(liquid == "lava")))
+    dom.visible_shadow = liquid != "water"  # 맑은 물이 불투명한 그림자를 드리우면 물 밑바닥이 어두워 물까지 탁해 보인다
 
     # 4) 물 덩어리 / 뿜는 입구
     if mode == "pool":

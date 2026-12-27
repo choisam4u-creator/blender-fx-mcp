@@ -127,7 +127,7 @@ def main():
 
     lo, hi = world_bbox(obj)
     ensure_camera(lo, hi, reframe=True)
-    ensure_light()
+    ensure_light(need_sun=True)  # 블렌더 첫 장면에는 점 조명만 있어 건물이 어둡다
     scene().frame_set(1)
 
     overlapping = []

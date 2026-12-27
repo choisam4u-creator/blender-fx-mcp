@@ -196,7 +196,7 @@ def main():
     shell_thickness = float(p.get("shell_thickness", 0.0))
     do_repair = bool(p.get("repair", True))
     interior_kind = p.get("interior", "auto")
-    margin = float(p.get("margin", 0.02))
+    margin = float(p.get("margin") or 0.0)  # 0 이면 블렌더가 여유를 조각 안쪽에 넣는다(아래 4) 물리 값)
 
     m = MATERIALS[material]
     density = float(p.get("density") or m["density"])
@@ -319,8 +319,11 @@ def main():
         rb.collision_shape = shape
         rb.friction = friction
         rb.restitution = bounce
-        rb.collision_margin = margin
+        # use_margin 을 켜면 여유가 볼록 껍질 바깥으로 붙어, 맞닿은 조각이 처음부터 서로 파고든 상태가 된다.
+        # 그러면 맞는 순간 겹침이 풀리며 터진다(실측: 3층 건물 조각이 위로 5.4m 솟음, 끄면 0.1m). 끄면 껍질 안쪽에 넣어 준다
         rb.use_margin = margin > 0
+        if margin > 0:
+            rb.collision_margin = margin
         # 맞기 전까지 잠들어 있어야 구조가 서 있는다. 접착 제약은 깨어날 때 이웃도 같이 깨운다
         rb.use_deactivation = True
         rb.deactivate_linear_velocity = 0.4
@@ -367,11 +370,20 @@ def main():
     bake_method = bake_pointcaches(frames)
 
     start_pos = {o.name: o.matrix_world.translation.copy() for o in chunks}
+    # 맞은 뒤 위로 솟은 높이. 무너지는 장면이라면 작아야 한다(겹친 조각이 터져 나가면 몇 m 가 된다)
+    max_rise = 0.0
+    for f in sorted({min(frames, sc.frame_start + frames_in + k) for k in (4, 10, 20)}):
+        sc.frame_set(f)
+        max_rise = max(max_rise, max(o.matrix_world.translation.z - start_pos[o.name].z for o in chunks))
     sc.frame_set(frames)
     view_layer_update()
     moved = sum(1 for o in chunks if (o.matrix_world.translation - start_pos[o.name]).length > 0.05)
     max_fall = max((start_pos[o.name].z - o.matrix_world.translation.z) for o in chunks) if chunks else 0.0
     sc.frame_set(1)
+
+    # 조각 겉면에 남아 있는 원래 재질(속면 재질은 뺀다)
+    used = {o.data.materials[i].name for o in chunks for i in {q.material_index for q in o.data.polygons} if i < len(o.data.materials)}
+    surface_mats = [mm.name for mm in mats if mm.name in used]
 
     volume_kept = round(chunk_volume / source_volume, 3) if source_volume > 1e-9 else None
     notes = []
@@ -401,7 +413,7 @@ def main():
         time_scale=time_scale, total_mass_kg=round(total_mass), impactor_radius_m=round(radius, 2),
         impactor=method, bake=bake_method, moved_ratio=round(moved / max(len(chunks), 1), 2),
         dust=dust, dust_particles=dust_total, glue=glue, glue_constraints=glued,
-        max_fall_m=round(max_fall, 2), pattern=pattern, focus=focus, collision=shape,
+        max_fall_m=round(max_fall, 2), max_rise_m=round(max_rise, 2), surface_materials=surface_mats, pattern=pattern, focus=focus, collision=shape,
         density=density, friction=friction, bounce=bounce, interior=interior_kind,
         mesh_closed=health["closed"], open_chunks=open_chunks, cells_built=cells_built,
         empty_cells=cells_built - len(chunks), solid_resolved=resolved,

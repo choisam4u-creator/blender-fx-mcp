@@ -1,4 +1,5 @@
 # FX 보조 기능 검증: 모델 가져오기·내보내기, 카메라, 흔들림, 조명, 타이밍, 불·연기, 파티클, 바람, 바다, 깃발, 캐시 정리
+import json
 import os
 import re
 from pathlib import Path
@@ -130,3 +131,103 @@ def test_set_timing_global_and_range_slow_together():
     assert timing["global_slow"]["new_frame_end"] == 96 and timing["frame_map"] == [100, 200], timing
     assert timing["slow_motion"]["applied_to"] == ["rigidbody_world"] and "not_applied" not in timing["slow_motion"]
     assert timing["rebaked"] is True
+
+
+# ---------- 눈으로 보고 고친 것들(2026-12-27, 블렌더 5.2.6 렌더). 숫자는 통과해도 그림이 틀렸던 결함이다 ----------
+
+SMALL = {"quality": "preview", "width": 320, "height": 180}
+
+
+@pytest.mark.parametrize("kind", ["snow", "rain", "ash"])
+def test_weather_fills_the_view_from_the_first_frame(tmp_path, kind):
+    """눈·비·재는 첫 프레임부터 화면에 내리고 있어야 한다. 전에는 1프레임부터 지붕 위에서 뿌려 48프레임 눈 장면에 눈이 한 송이도 없었다."""
+    from conftest import changed_pixels
+
+    r = run_steps([
+        ("demo_scene", {}),
+        ("particles", {"kind": kind, "frames": 48, "count": 1}),  # 외곽선 같은 미리보기 설정을 같게 한 거의 빈 장면
+        ("render", dict(SMALL, out_dir=str(tmp_path / "before"), frames=[1])),
+        ("particles", {"kind": kind, "frames": 48}),
+        ("render", dict(SMALL, out_dir=str(tmp_path / "after"), frames=[1, 48])),
+    ], blender=BLENDER)
+    assert all(x["ok"] for x in r), r
+    before = r[2]["paths"][0]
+    for shot in r[4]["paths"]:
+        assert changed_pixels(before, shot) > 0.002, (kind, shot)
+
+
+def test_weather_with_a_start_frame_starts_there(tmp_path):
+    """시작 프레임을 정하면 그 전에는 아무것도 내리지 않는다."""
+    r = run_steps([("demo_scene", {}), ("particles", {"kind": "snow", "frames": 48, "start_frame": 20})], blender=BLENDER)
+    assert r[1]["ok"] and r[1]["frames"] == [20, 48], r[1]
+
+
+def test_flag_flies_out_from_the_pole():
+    """깃발은 바람에 펼쳐져 펄럭여야 한다. 전에는 바람이 중력을 못 이겨 48프레임이면 깃대에 접혀 늘어졌다."""
+    r = run_steps([("cloth_flag", {"at": [0.0, 0.0, 0.0], "frames": 72})], blender=BLENDER)[0]
+    assert r["ok"], r
+    assert r["reach"] > 0.9, r
+    assert r["tip_moved_m"] > 0.1, r
+
+
+def test_day_sky_is_not_washed_out(tmp_path):
+    """하늘 텍스처 낮 장면이 하얗게 날아가면 안 된다(실제 밝기 단위를 그대로 써서 잔디가 거의 흰색이었다)."""
+    from conftest import read_png
+
+    r = run_steps([
+        ("demo_scene", {"ground": "grass"}),
+        ("set_look", {"preset": "day", "sky": "procedural"}),
+        ("render", {"out_dir": str(tmp_path), "frames": [1], "quality": "smoke", "width": 160, "height": 90}),
+    ], blender=BLENDER)
+    assert all(x["ok"] for x in r), r
+    w, h, n, px = read_png(r[2]["paths"][0])
+    i = ((h - 5) * w + 10) * n  # 왼쪽 아래: 햇빛 받는 잔디
+    red, green, blue = px[i:i + 3]
+    assert green > red + 15 and green > blue + 15 and green < 190, (red, green, blue)
+
+
+@pytest.mark.app_only
+def test_shallow_water_is_clear_not_black(tmp_path):
+    """바닥에 얇게 깔린 물은 맑아야 한다. 물 두께를 안 정해 주면 EEVEE 가 크게 어림해 밝은 바닥 위의 물이 새까맸다."""
+    from conftest import read_png
+
+    r = run_steps([
+        ("demo_scene", {}),
+        ("water", {"mode": "stream", "at": [-6, 0, 5], "size": 0.5, "direction_deg": 90, "pitch_deg": -10, "speed": 9,
+                   "duration": 22, "frames": 32, "resolution": 48, "cache_dir": str(tmp_path / "cache")}),
+        ("render", {"out_dir": str(tmp_path), "frames": [1, 32], "quality": "smoke", "width": 320, "height": 180}),
+    ], blender=BLENDER)
+    assert all(x["ok"] for x in r), r
+
+    def dark(path):
+        w, h, n, px = read_png(path)
+        return sum(max(px[i:i + 3]) < 80 for i in range(0, w * h * n, n)) / (w * h)
+    dry, wet = (dark(p) for p in r[2]["paths"])
+    assert wet < dry + 0.001, (dry, wet)
+
+
+def test_auto_camera_and_relative_cache_helpers(tmp_path):
+    """렌즈만 바꿔도 손댄 구도로 본다(폭발이 다시 잡아 덮어썼다). 상대 경로 캐시는 임시 폴더가 아니라 원래 작업 폴더 기준이다."""
+    import subprocess
+
+    from blender_fx_mcp.headless import blender_command
+    from blender_fx_mcp.server import RECIPES
+
+    script = tmp_path / "check.py"
+    script.write_text("PARAMS = {'cache_dir': 'cache'}\n" + (RECIPES / "_common.py").read_text(encoding="utf-8") + """
+import json
+bpy.ops.object.camera_add()
+cam = bpy.context.active_object
+frame_camera(cam, Vector((-1, -1, 0)), Vector((1, 1, 2)))
+auto = camera_is_auto(cam)
+cam.data.lens = 85
+out = [auto, camera_is_auto(cam), in_temp_dir(lambda: [PARAMS["cache_dir"], os.getcwd()])(), os.getcwd()]
+print("\\nCHECK " + json.dumps(out), flush=True)
+""", encoding="utf-8")
+    r = subprocess.run(blender_command(BLENDER, str(script)), cwd=tmp_path, capture_output=True, text=True, timeout=120)
+    line = next((x for x in r.stdout.splitlines() if x.startswith("CHECK ")), None)
+    assert line, r.stdout[-800:] + r.stderr[-800:]
+    auto, after_lens, (cache, during), after = json.loads(line[6:])
+    assert auto and not after_lens
+    assert os.path.samefile(os.path.dirname(cache), tmp_path) and os.path.basename(cache) == "cache"
+    assert not os.path.samefile(during, tmp_path) and os.path.samefile(after, tmp_path)
