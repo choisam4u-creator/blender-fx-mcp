@@ -15,6 +15,23 @@ def cleanup_emit():
             o.modifiers.remove(m)
 
 
+def break_up_flames(fs, frames):
+    """벽 전체가 고르게 타지 않고 군데군데 불길이 솟게, 불이 나는 세기에 움직이는 얼룩무늬를 준다.
+    고르게 타면 창 없는 벽에서는 불이 결 없는 막 한 장으로 보인다."""
+    name = "FX_EmitPatches"
+    noise = bpy.data.textures.get(name) or bpy.data.textures.new(name, "CLOUDS")
+    noise.noise_scale = 0.1
+    noise.contrast = 5.0
+    noise.intensity = 0.4  # 낮출수록 불이 안 나는 자리가 넓어져 벽과 창이 드러난다
+    fs.use_texture = True
+    fs.noise_texture = noise
+    fs.texture_map_type = "AUTO"
+    fs.texture_offset = 0.0
+    fs.keyframe_insert("texture_offset", frame=1)
+    fs.texture_offset = frames / 24.0
+    fs.keyframe_insert("texture_offset", frame=frames)
+
+
 def main():
     p = PARAMS
     kind = p.get("kind", "fire")
@@ -79,8 +96,6 @@ def main():
     fs.velocity_random = 0.4 * power
     fs.density = 1.0
     fs.smoke_color = (0.15, 0.14, 0.13) if fire else (0.35, 0.35, 0.36)
-    # 표면 바깥 띠에서 불이 난다. 띠가 복셀 하나보다 얇으면 벽의 불이 사라지므로 크기에 비례
-    fs.surface_distance = max(0.5, max(size.x, size.y, size.z) * 0.08)
     fs.subframes = 1
     if fire:
         fs.fuel_amount = 1.0 * power
@@ -106,9 +121,15 @@ def main():
     bm.free()
     dom.display_type = "WIRE"
     if resolution <= 0:
-        # 불이 나는 띠가 격자 몇 칸은 되어야 벽에 불이 붙는다
-        resolution = int(min(128, max(64, round(max(w, h) / max(0.12, radius * 0.30)))))
+        # 불길의 갈래가 보이려면 대상 폭이 20칸은 되어야 한다
+        resolution = int(min(128, max(64, round(max(w, h) / max(0.12, radius * 0.10)))))
     resolution = max(16, min(resolution, 256))
+    # 표면 바깥 띠에서 불이 난다. 이 값은 미터가 아니라 격자 칸 수라서 띠 두께를 칸 크기로 나눈다. 전에는 미터로 여겨
+    # 한 칸이 안 되는 띠(2m 상자는 0.5칸)가 되어, 벽에 불이 거의 안 붙었다
+    fs.surface_distance = min(8.0, max(2.0, radius * 2 * 0.10 / (max(w, h) / resolution)))
+    on_wall = fire and bool(target_name)
+    if on_wall:
+        break_up_flames(fs, frames)
 
     dmod = dom.modifiers.new("Fluid", "FLUID")
     dmod.fluid_type = "DOMAIN"
@@ -135,13 +156,19 @@ def main():
         # 뜨거운 만큼 뜨는 힘. 기본값 1 로는 몇 m 짜리 장면에서 불꽃·연기가 1초에 한 칸도 못 올라가 제자리에 뭉쳐 있었다
         ds.beta = 10.0 if fire else 8.0
     if fire:
-        ds.flame_smoke = 1.5
+        ds.flame_smoke = 0.6 if on_wall else 1.5
         ds.flame_max_temp = 3.0
-        # 천천히 타야 불꽃이 벽에서 떨어져 위로 치솟을 때까지 남아 있는다(0.9 면 벽에 얇게 붙은 채 사라졌다)
-        ds.burning_rate = float(p.get("burn_rate", 0.25))
+        # 천천히 타야 불꽃이 위로 치솟을 때까지 남아 있는다. 벽에 붙은 불은 아래층 불길이 위층까지 이어져 건물을 다 가리므로 더 빨리 태운다
+        ds.burning_rate = float(p.get("burn_rate", 0.6 if on_wall else 0.25))
         ds.flame_vorticity = 0.6
     dom.data.materials.clear()
-    dom.data.materials.append(smoke_material(fire, name="FX_EmitSmoke", density=float(p.get("density", 3.5))))
+    if on_wall:
+        # 벽에 붙은 불은 얇아서 연기가 옅으면 밝은 벽이 비쳐 정면이 뿌연 막처럼 보인다. 불의 두께가 폭에 비례하니
+        # 작은 물체일수록 짙게 해, 크기와 상관없이 벽을 비슷하게 가린다
+        density, glow = 20.0 / (radius * 2), 36.0 / (radius * 2) ** 0.5
+    else:
+        density, glow = 3.5, 40.0
+    dom.data.materials.append(smoke_material(fire, name="FX_EmitSmoke", density=float(p.get("density") or density), glow=glow))
 
     effectors = 0
     if p.get("smoke_collision"):

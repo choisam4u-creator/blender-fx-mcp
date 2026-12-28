@@ -1,5 +1,36 @@
 # 변경 이력
 
+## 0.8.1 — 미출시 (준비 중)
+
+**English summary**
+
+*Fixes*
+- **Fire on a wall shows from the front.** `fire(target=…)` on a box without windows lit only the edges: the burning layer was thinner than one grid cell
+  and the render sliced depth too coarsely, which also drew stripes on slanted walls. Flames now climb every side in separate tongues,
+  windows stay visible, and it looks alike from a 0.3 m box to a 10 m building. `density=0` (the new default of `fire`) picks the smoke density from the size.
+
+*Tests and CI*
+- A front-view pixel test for fire on 2 m and 4 m walls without windows. Every recipe test also passes on Blender 5.3.1 (`bpy` wheel, Linux).
+
+*Docs*
+- The fire picture in the README is rendered with the new fire.
+
+**고침**
+
+- 창 없는 상자에 붙인 불이 테두리만 빛나고 정면은 비던 문제(2m 상자는 거의 안 붙음). 원인은 셋이다. 불이 나는 띠의 두께(`surface_distance`)는
+  격자 칸 수인데 미터로 여겨 한 칸이 안 됐고, 렌더가 볼륨의 깊이를 32칸으로 성기게 나눠 얇은 불이 빠졌고(비스듬한 벽의 줄무늬도 이것),
+  벽 전체가 고르게 타 결이 없었다. 띠를 두 칸 이상으로, 깊이를 128칸으로 하고, 불이 군데군데 솟게 했다. CPU 렌더는 장당 30%쯤 느려진다
+- `fire` 의 `density` 기본값을 0(자동: 대상 크기에 맞춤)으로. 전처럼 하려면 `density=3.5`. `smoke` 와 허공의 불(`at`)은 그대로
+
+**시험**
+
+- 창 없는 2m·4m 벽을 정면에서 그려 불빛이 벽을 덮는 비율을 재는 시험(고치기 전 0%, 고친 뒤 80% 이상)
+- bpy 5.3.1 휠(Linux)에서 레시피 시험 전체 통과, 먼지를 켠 붕괴 200번 모두 정상
+
+**문서**
+
+- README 의 효과 그림 가운데 불을 새로 렌더
+
 ## [0.8.0] - 2026-12-28
 
 Python 3.10 을 빼면서 버전 네 곳(`pyproject.toml`·`__init__.py`·`server.json.example`·`CITATION.cff`)과 `uv.lock` 을 0.8.0 으로 올렸다.

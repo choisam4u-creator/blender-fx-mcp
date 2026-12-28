@@ -206,6 +206,27 @@ def test_shallow_water_is_clear_not_black(tmp_path):
     assert wet < dry + 0.001, (dry, wet)
 
 
+@pytest.mark.app_only
+@pytest.mark.parametrize("size", [2.0, 4.0])
+def test_fire_covers_a_wall_without_windows(tmp_path, size):
+    """창 없는 벽도 정면에서 불길이 보여야 한다. 불이 나는 띠가 격자 한 칸보다 얇고 렌더가 깊이를 성기게 나눠,
+    테두리만 빛나고 정면은 비어 있었다(이 시험의 비율이 0)."""
+    from conftest import read_png
+
+    r = run_steps([
+        ("demo_scene", {"floors": 1, "width": size, "depth": size, "floor_height": size}),
+        ("set_look", {"preset": "night", "sky": "flat"}),
+        ("emit", {"kind": "fire", "target": "Building", "frames": 24, "resolution": 48, "cache_dir": str(tmp_path / "cache")}),
+        ("camera", {"preset": "front", "target": "Building"}),
+        ("render", {"out_dir": str(tmp_path), "frames": [24], "quality": "smoke", "width": 320, "height": 180}),
+    ], blender=BLENDER)
+    assert all(x["ok"] for x in r), r
+    w, h, n, px = read_png(r[4]["paths"][0])
+    middle = [(y * w + x) * n for y in range(h * 2 // 5, h * 3 // 5) for x in range(w * 2 // 5, w * 3 // 5)]  # 벽 안쪽
+    burning = sum(px[i] - px[i + 2] > 40 for i in middle) / len(middle)
+    assert burning > 0.4, burning
+
+
 def test_auto_camera_and_relative_cache_helpers(tmp_path):
     """렌즈만 바꿔도 손댄 구도로 본다(폭발이 다시 잡아 덮어썼다). 상대 경로 캐시는 임시 폴더가 아니라 원래 작업 폴더 기준이다."""
     import subprocess
