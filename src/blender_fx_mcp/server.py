@@ -1069,12 +1069,12 @@ def _emit_detail(res: dict, shrink: str = "") -> str:
 @mcp.tool(annotations=ADDITIVE)
 def fire(target: str = "", at: list[float] | None = None, radius: float = 0.0, power: float = 1.0, frames: int = 72,
          start_frame: int = 1, end_frame: int = 0, resolution: int = 0, smoke_collision: bool = False,
-         density: float = 3.5, dissolve: int = 160, vorticity: float = 0.35, noise: bool = False,
+         density: float = 0.0, dissolve: int = 160, vorticity: float = 0.35, noise: bool = False,
          preview_frames: int = 4):
     """Continuous fire with smoke, burning on a target's surface or at a point.
     계속 타오르는 불. target 을 주면 그 표면이 타고, 없으면 at 위치에서 탄다.
     resolution 0 이면 대상 크기에 맞춰 자동으로 정한다(건물이면 알아서 높게).
-    density 연기 농도, dissolve 사라지는 속도(클수록 오래 남음), vorticity 소용돌이, noise 디테일."""
+    density 연기 농도(0 이면 자동), dissolve 사라지는 속도(클수록 오래 남음), vorticity 소용돌이, noise 디테일."""
     return _emit("fire", target, at, radius, power, frames, start_frame, end_frame, resolution,
                  smoke_collision, density, dissolve, vorticity, noise, preview_frames)
 

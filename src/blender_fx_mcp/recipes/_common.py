@@ -1113,7 +1113,8 @@ def apply_render_quality(quality):
     if hasattr(sc, "eevee"):
         if not user_samples:
             sc.eevee.taa_render_samples = 16 if fast else 32
-        for attr, val in (("volumetric_tile_size", "8" if fast else "4"), ("volumetric_samples", 32 if fast else 64)):
+        # 볼륨을 깊이로 자르는 칸이 성기면 벽에 붙은 얇은 불·연기가 칸 사이로 빠져 정면이 비고 비스듬한 벽에 줄무늬가 생긴다
+        for attr, val in (("volumetric_tile_size", "4"), ("volumetric_samples", 128)):
             try:
                 setattr(sc.eevee, attr, val)
             except Exception:
@@ -1217,8 +1218,8 @@ def simple_material(name, color, roughness=0.6, alpha=1.0, emission=None, emissi
 FLAME_COLORS = ((0.0, (1.0, 0.14, 0.0)), (0.35, (1.0, 0.24, 0.01)), (0.7, (1.0, 0.42, 0.04)), (1.0, (1.0, 0.65, 0.20)))
 
 
-def smoke_material(fire=True, name="FX_Smoke", density=6.0):
-    """볼륨 재질: 연기 + (불이면) 시뮬레이션의 flame 값으로 내는 빛.
+def smoke_material(fire=True, name="FX_Smoke", density=6.0, glow=40.0):
+    """볼륨 재질: 연기 + (불이면) 시뮬레이션의 flame 값으로 내는 빛(세기 glow).
     전에는 온도(Blackbody)로 빛을 냈는데, 값이 불 전체에 고르게 걸려 불이 납작한 주황 덩어리로 보였다."""
     mat = bpy.data.materials.get(name) or bpy.data.materials.new(name)
     mat.use_nodes = True
@@ -1246,7 +1247,7 @@ def smoke_material(fire=True, name="FX_Smoke", density=6.0):
         power.inputs[1].default_value = 3.0
         gain = nt.nodes.new("ShaderNodeMath")
         gain.operation = "MULTIPLY"
-        gain.inputs[1].default_value = 40.0
+        gain.inputs[1].default_value = glow
         nt.links.new(flame.outputs["Fac"], ramp.inputs["Fac"])
         nt.links.new(flame.outputs["Fac"], power.inputs[0])
         nt.links.new(power.outputs["Value"], gain.inputs[0])
