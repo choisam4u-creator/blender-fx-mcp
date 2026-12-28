@@ -10,7 +10,7 @@
   windows stay visible, and it looks alike from a 0.3 m box to a 10 m building. `density=0` (the new default of `fire`) picks the smoke density from the size.
 
 *Tests and CI*
-- A front-view pixel test for fire on 2 m and 4 m walls without windows. Every recipe test also passes on Blender 5.3.1 (`bpy` wheel, Linux).
+- A front-view pixel test for fire on 2 m and 4 m walls without windows, and one that the fire burns evenly to the last frame. Every recipe test also passes on Blender 5.3.1 (`bpy` wheel, Linux).
 
 *Docs*
 - The fire picture in the README is rendered with the new fire.
@@ -24,7 +24,7 @@
 
 **시험**
 
-- 창 없는 2m·4m 벽을 정면에서 그려 불빛이 벽을 덮는 비율을 재는 시험(고치기 전 0%, 고친 뒤 80% 이상)
+- 창 없는 2m·4m 벽을 정면에서 그려 불빛이 벽을 덮는 비율을 재는 시험(고치기 전 0%. 다 덮어도 창이 안 보이므로 실패), 불의 양이 끝 프레임까지 고른지 재는 시험
 - bpy 5.3.1 휠(Linux)에서 레시피 시험 전체 통과, 먼지를 켠 붕괴 200번 모두 정상
 
 **문서**

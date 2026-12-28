@@ -222,9 +222,38 @@ def test_fire_covers_a_wall_without_windows(tmp_path, size):
     ], blender=BLENDER)
     assert all(x["ok"] for x in r), r
     w, h, n, px = read_png(r[4]["paths"][0])
-    middle = [(y * w + x) * n for y in range(h * 2 // 5, h * 3 // 5) for x in range(w * 2 // 5, w * 3 // 5)]  # 벽 안쪽
-    burning = sum(px[i] - px[i + 2] > 40 for i in middle) / len(middle)
-    assert burning > 0.4, burning
+    wall = [(y * w + x) * n for y in range(h // 5, h * 4 // 5) for x in range(w * 7 // 20, w * 13 // 20)]  # 벽 안쪽
+    burning = sum(px[i] - px[i + 2] > 40 for i in wall) / len(wall)
+    assert 0.25 < burning < 0.95, burning  # 다 덮으면 창 있는 건물의 창이 안 보인다
+
+
+@pytest.mark.app_only
+def test_wall_fire_burns_evenly_to_the_end(tmp_path):
+    """불의 양이 끝까지 고르다. 불 무늬의 움직임이 양 끝에서 느려져 뒤로 갈수록 불이 3분의 1 넘게 줄던 적이 있다."""
+    import subprocess
+
+    from blender_fx_mcp.headless import CLEAN_SCENE, blender_command, is_bpy_python, with_wheel_fluids
+    from blender_fx_mcp.server import build_code, parse_results
+
+    code = CLEAN_SCENE + build_code("demo_scene", {}) + "\n" + build_code("emit", {
+        "kind": "fire", "target": "Building", "frames": 72, "resolution": 40, "cache_dir": str(tmp_path / "cache")}) + """
+import bpy as _bpy, json as _json
+_domain = next(o for o in _bpy.data.objects if o.get("fx_role") == "emit_domain")
+_cells = []
+for _f in range(6, 73, 6):
+    _bpy.context.scene.frame_set(_f)
+    _gas = _domain.evaluated_get(_bpy.context.evaluated_depsgraph_get()).modifiers["Fluid"].domain_settings
+    _cells.append(sum(v > 0.25 for v in _gas.flame_grid))
+print("\\nFX_RESULT " + _json.dumps(dict(cells=_cells)), flush=True)
+"""
+    script = tmp_path / "steady.py"
+    script.write_text(with_wheel_fluids(code) if is_bpy_python(BLENDER) else code, encoding="utf-8")
+    proc = subprocess.run(blender_command(BLENDER, str(script)), capture_output=True, text=True,
+                          encoding="utf-8", errors="replace", timeout=600)
+    results = parse_results(proc.stdout)
+    assert len(results) == 3, (proc.returncode, proc.stdout[-800:], proc.stderr[-800:])
+    cells = results[2]["cells"]
+    assert cells[-1] > 0.8 * max(cells), cells
 
 
 def test_auto_camera_and_relative_cache_helpers(tmp_path):

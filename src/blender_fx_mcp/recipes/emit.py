@@ -22,14 +22,15 @@ def break_up_flames(fs, frames):
     noise = bpy.data.textures.get(name) or bpy.data.textures.new(name, "CLOUDS")
     noise.noise_scale = 0.1
     noise.contrast = 5.0
-    noise.intensity = 0.4  # 낮출수록 불이 안 나는 자리가 넓어져 벽과 창이 드러난다
+    noise.intensity = 0.25  # 낮출수록 불이 안 나는 자리가 넓어져 벽과 창이 드러난다
     fs.use_texture = True
     fs.noise_texture = noise
     fs.texture_map_type = "AUTO"
-    fs.texture_offset = 0.0
-    fs.keyframe_insert("texture_offset", frame=1)
-    fs.texture_offset = frames / 24.0
-    fs.keyframe_insert("texture_offset", frame=frames)
+    # 무늬가 움직이는 속도가 곧 불의 양이다(빠르면 벽을 두루 태우고 멈추면 같은 자리만 탄다). 처음과 끝 두 곳만 정하면
+    # 블렌더가 양 끝을 천천히 이어 뒤로 갈수록 불이 줄어드므로, 프레임마다 정해 속도를 일정하게 한다
+    for f in range(1, frames + 1):
+        fs.texture_offset = f * 0.05
+        fs.keyframe_insert("texture_offset", frame=f)
 
 
 def main():
@@ -156,16 +157,16 @@ def main():
         # 뜨거운 만큼 뜨는 힘. 기본값 1 로는 몇 m 짜리 장면에서 불꽃·연기가 1초에 한 칸도 못 올라가 제자리에 뭉쳐 있었다
         ds.beta = 10.0 if fire else 8.0
     if fire:
-        ds.flame_smoke = 0.6 if on_wall else 1.5
+        ds.flame_smoke = 0.4 if on_wall else 1.5
         ds.flame_max_temp = 3.0
         # 천천히 타야 불꽃이 위로 치솟을 때까지 남아 있는다. 벽에 붙은 불은 아래층 불길이 위층까지 이어져 건물을 다 가리므로 더 빨리 태운다
-        ds.burning_rate = float(p.get("burn_rate", 0.6 if on_wall else 0.25))
+        ds.burning_rate = float(p.get("burn_rate", 0.9 if on_wall else 0.25))
         ds.flame_vorticity = 0.6
     dom.data.materials.clear()
     if on_wall:
         # 벽에 붙은 불은 얇아서 연기가 옅으면 밝은 벽이 비쳐 정면이 뿌연 막처럼 보인다. 불의 두께가 폭에 비례하니
         # 작은 물체일수록 짙게 해, 크기와 상관없이 벽을 비슷하게 가린다
-        density, glow = 20.0 / (radius * 2), 36.0 / (radius * 2) ** 0.5
+        density, glow = 14.0 / (radius * 2), 36.0 / (radius * 2) ** 0.5
     else:
         density, glow = 3.5, 40.0
     dom.data.materials.append(smoke_material(fire, name="FX_EmitSmoke", density=float(p.get("density") or density), glow=glow))
