@@ -313,6 +313,8 @@ def puff_material(name, color, alpha, falloff=2.2):
     불투명한 공은 구슬처럼, 고르게 옅은 공은 하나씩 떨어졌을 때 비눗방울처럼 보인다 → 뭉치마다 다른 노이즈로 뜯어 놓는다."""
     mat = simple_material(name, color, roughness=1.0, alpha=alpha)
     nt = mat.node_tree
+    for n in [n for n in nt.nodes if n.type not in ("BSDF_PRINCIPLED", "OUTPUT_MATERIAL")]:
+        nt.nodes.remove(n)  # 같은 이름의 재질을 다시 쓸 때 노드가 쌓이지 않게
     edge = nt.nodes.new("ShaderNodeLayerWeight")  # Facing: 마주 보면 0, 가장자리 1
     edge.inputs["Blend"].default_value = 0.5
     last = edge.outputs["Facing"]
@@ -356,19 +358,19 @@ def puff_material(name, color, alpha, falloff=2.2):
     return mat
 
 
-def ensure_dust_bit():
+def ensure_dust_bit(alpha=0.2):
     """먼지 한 뭉치로 쓸 뿌연 공. 카메라 밖(땅 밑 깊숙이) 두고 파티클이 복제해 쓴다."""
     o = next((x for x in bpy.data.objects if x.get(FX_TAG) == "dust"), None)
     if o is not None:
         return o
     bm = bmesh.new()
-    bmesh.ops.create_icosphere(bm, subdivisions=3, radius=1.0)
+    bmesh.ops.create_icosphere(bm, subdivisions=2, radius=1.0)
     o = new_mesh_object("FX_DustBit", bm, Matrix.Translation((0.0, 0.0, -500.0)), tag="dust")
     bm.free()
     for f in o.data.polygons:
         f.use_smooth = True
     o.visible_shadow = False  # 뿌연 공마다 둥근 그림자가 지면 다시 구슬로 보인다
-    o.data.materials.append(puff_material("FX_Dust", (0.72, 0.70, 0.66), alpha=0.13))
+    o.data.materials.append(puff_material("FX_Dust", (0.72, 0.70, 0.66), alpha=alpha))
     return o
 
 
@@ -376,7 +378,8 @@ def add_dust(chunks, per_chunk, f_impact, size_ref, gravity=0.03, drag=0.35, siz
     """조각마다 먼지 파티클을 붙인다. 충돌 직후 잠깐 뿜어져 나와 천천히 가라앉는다."""
     if per_chunk <= 0 or not chunks:
         return 0
-    bit = ensure_dust_bit()
+    # 적게 뿌릴 때는 뭉치가 하나씩 떨어져 보인다 → 더 옅게 해야 솜뭉치로 안 보인다
+    bit = ensure_dust_bit(alpha=min(0.2, 0.1 + per_chunk * 0.003))
     ps = bpy.data.particles.get("FX_DustSettings") or bpy.data.particles.new("FX_DustSettings")
     ps.type = "EMITTER"
     ps.count = per_chunk

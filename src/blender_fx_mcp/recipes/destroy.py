@@ -16,7 +16,7 @@ MATERIALS = {
     "plaster": dict(density=1100.0, friction=0.75, restitution=0.05, interior=(0.88, 0.87, 0.84)),
 }
 # 조각 하나당 먼지 알갱이 수
-DUST_LEVELS = {"none": 0, "low": 25, "high": 70}
+DUST_LEVELS = {"none": 0, "low": 13, "high": 35}  # 조각마다 먼지 뭉치 수. 뿌연 뭉치는 겹쳐 그리는 값이 커서, 더 많으면 모습은 같고 렌더만 느리다
 # 접착 세기: 조각 평균 무게에 곱해 "이 충격을 넘으면 끊어진다" 값을 만든다
 GLUE_LEVELS = {"none": 0.0, "weak": 0.4, "medium": 1.5, "strong": 6.0}
 PATTERNS = ("uniform", "impact", "radial", "slabs")

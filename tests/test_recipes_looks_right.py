@@ -70,14 +70,17 @@ _say(size=_far.dimensions.x, far=[m.name for m in _far.data.materials], near=[m.
 def test_dust_is_a_haze_not_marbles(tmp_path):
     """먼지가 불투명한 회색 구슬이었다. 가장자리로 갈수록 사라지는 옅은 뭉치여야 한다."""
     got = probe(tmp_path, [
-        ("demo_scene", {}), ("destroy", {"target": "Building", "pieces": 8, "frames": 14, "dust": "low"})], '''
+        ("demo_scene", {}), ("destroy", {"target": "Building", "pieces": 8, "frames": 14, "dust": "low"}),
+        ("reset", {}), ("destroy", {"target": "Building", "pieces": 8, "frames": 14, "dust": "low"})], '''
 _o = _role("dust"); _m = _o.data.materials[0]
 _b = next(n for n in _m.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
 _ball = _role("impactor")
 _say(alpha_linked=_b.inputs["Alpha"].is_linked, method=getattr(_m, "surface_render_method", "BLENDED"), shadow=_o.visible_shadow,
-     preview=_m.diffuse_color[3], ball=[m.name for m in _ball.data.materials], smooth=all(f.use_smooth for f in _ball.data.polygons))
+     preview=_m.diffuse_color[3], ball=[m.name for m in _ball.data.materials], smooth=all(f.use_smooth for f in _ball.data.polygons),
+     noises=sum(n.type == "TEX_NOISE" for n in _m.node_tree.nodes))
 ''')[-1]
     assert got["alpha_linked"] and got["method"] == "BLENDED" and not got["shadow"], got
+    assert got["noises"] == 1, got  # 지우고 다시 부숴도 재질에 노드가 쌓이지 않는다
     assert got["preview"] < 0.05, got  # 미리보기에서 조각을 가리지 않는다
     assert got["ball"] == ["FX_Steel"] and got["smooth"], got
 
