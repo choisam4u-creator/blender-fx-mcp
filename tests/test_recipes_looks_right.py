@@ -53,6 +53,25 @@ _say(width=(max(_w) - min(_w) + 1) / _n[0], cells=len(_w), full=len(_g))
     assert got["width"] < 0.75, got  # 고치기 전 0.98: 양쪽 벽에 닿았다
 
 
+@pytest.mark.app_only
+@pytest.mark.parametrize("height", [1, 8, 20])
+def test_blast_in_the_air_has_room(tmp_path, height):
+    """공중 폭발. 연기 공간이 늘 땅에서 시작하면 높은 곳에서 터진 불덩이는 그 위에 있어 아무것도 안 보인다."""
+    got = probe(tmp_path, [
+        ("explode", {"at": [0, 0, height], "frames": 20, "burst_frame": 4, "resolution": 32, "cache_dir": str(tmp_path / "c")}),
+    ], '''
+_sc.frame_set(16)
+_o = _ev(_role("smoke_domain")); _d = _o.modifiers["Fluid"].domain_settings
+_g = list(_d.density_grid); _n = [round(r * (len(_g) / (_d.domain_resolution[0] * _d.domain_resolution[1] * _d.domain_resolution[2])) ** (1 / 3)) for r in _d.domain_resolution]
+_z = [i // (_n[0] * _n[1]) for i, v in enumerate(_g) if v > 0.02]
+_low = min((_o.matrix_world @ v.co).z for v in _o.data.vertices)
+_say(cells=len(_z), bottom=min(_z, default=0) / _n[2], top=(max(_z, default=0) + 1) / _n[2], low=_low)
+''')[-1]
+    assert got["cells"] > 50 and got["top"] < 0.9, got
+    assert got["low"] >= -0.01, got  # 땅 밑으로는 내려가지 않는다
+    assert height < 4 or got["bottom"] > 0.05, got  # 공중에서는 아래로도 퍼질 자리가 있다
+
+
 def test_ground_reaches_the_horizon_and_stays_out_of_the_way(tmp_path):
     """바닥판 모서리가 산처럼 솟은 지평선으로 보였다. 테두리는 바닥판 재질을 따르고 목록·내보내기·구도에는 안 낀다."""
     got = probe(tmp_path, [("demo_scene", {"ground": "asphalt"}), ("set_ground", {"material": "sand"}), ("list_objects", {})], '''

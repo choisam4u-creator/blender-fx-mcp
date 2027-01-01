@@ -28,18 +28,19 @@ def blast_geometry(p):
     center = point(p.get("at") or [0.0, 0.0, 1.0], "at")
     radius = radius or 1.0
     ground_z = 0.0 if center.z >= 0.0 else center.z - radius
-    lo = Vector((center.x - radius * 2.5, center.y - radius * 2.5, ground_z))
+    # 높은 곳에서 터지면 땅까지 다 담느라 불덩이가 점만 해진다 → 불덩이 둘레만 담는다
+    lo = Vector((center.x - radius * 2.5, center.y - radius * 2.5, max(ground_z, center.z - radius * 4)))
     hi = Vector((center.x + radius * 2.5, center.y + radius * 2.5, center.z + radius * 4))
     return center, radius, lo, hi, ground_z
 
 
-def make_domain(center, radius, ground_z, frames, resolution, cache_dir, fire, size):
-    """연기가 살 수 있는 상자(도메인). 바닥에서 시작해 위로 넉넉히."""
+def make_domain(center, floor_z, frames, resolution, cache_dir, fire, size):
+    """연기가 살 수 있는 상자(도메인). floor_z 에서 시작해 위로 넉넉히."""
     bm = bmesh.new()
     bmesh.ops.create_cube(bm, size=1.0)
     for v in bm.verts:
         v.co = Vector((v.co.x * size, v.co.y * size, (v.co.z + 0.5) * size))
-    dom = new_mesh_object("FX_SmokeDomain", bm, Matrix.Translation((center.x, center.y, ground_z)), tag="smoke_domain")
+    dom = new_mesh_object("FX_SmokeDomain", bm, Matrix.Translation((center.x, center.y, floor_z)), tag="smoke_domain")
     bm.free()
     dom.display_type = "WIRE"
 
@@ -189,7 +190,8 @@ def main():
     dom_size = radius * 14.0 * max(1.0, reach_of(power))
     if p.get("target"):
         dom_size = max(dom_size, size.z * 1.8)
-    dom = make_domain(center, radius, ground_z, frames, resolution, cache_dir, fire, dom_size)
+    # 땅에서 시작하되, 공중에서 터지면 불덩이를 따라 올라간다(아래 30%, 위 70%). 상자를 키우면 격자가 거칠어진다
+    dom = make_domain(center, max(ground_z, center.z - dom_size * 0.3), frames, resolution, cache_dir, fire, dom_size)
     effectors = add_fluid_effectors(chunks) if p.get("smoke_collision") else 0
     make_flow(center, radius, burst, power, fire)
     make_blast(center, radius, burst, strength)
