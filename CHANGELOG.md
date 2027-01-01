@@ -10,6 +10,7 @@ Pictures that match the words: every effect was rendered in Blender 5.2.6, looke
 - **Explosions billow.** The force field that throws the pieces also pushed the gas, so 0.3 s after the blast the smoke filled its whole domain and the rest of the shot was a flat
   black box. Smoke now ignores that force and grows from a cluster of swelling lobes: a fireball that burns about a second and cools into grey smoke. The domain scales with `power`.
 - **Dust is a haze**, not grey marbles, and the wrecking ball is smooth dark steel. In `preview` renders dust stays faint so it does not hide the pieces.
+  Hazy puffs cost more to draw: with software rendering a `dust="high"` collapse took about 1.8 times as long and an explosion about 1.25 times as long as in 0.8.1.
 - **The ground reaches the horizon.** The corner of the ground plane used to show as a peaked skyline with a blue band. The far ground is scenery only: no physics, not listed, not exported.
   A new scene's ground without a `ground` material is mid grey instead of near white, so fire, smoke and sparks stand out.
 - **Water poured on a tall building reaches the ground.** The liquid domain was narrower than the splash; it is now as wide as its longest side, at the same cell size.
@@ -28,6 +29,7 @@ Pictures that match the words: every effect was rendered in Blender 5.2.6, looke
   벽에서 잘렸다. 연기는 그 힘을 받지 않게 하고, 불덩이는 크고 작은 덩어리가 벌어지며 부풀게, 1초쯤 타다 회색 연기로 식게 했다.
   연기가 연기에 지는 그늘을 켜 뭉게뭉게한 결이 보인다. 도메인은 `power` 에 맞춰 커진다
 - 먼지가 회색 구슬처럼 보이던 문제. 가장자리로 갈수록 사라지고 군데군데 해진 뿌연 뭉치로 바꿨다. 조각이 날아간 자리에 먼지 꼬리가 남는다. 충격체는 각진 흰 공에서 매끈한 쇠공으로
+  뿌연 뭉치는 겹쳐 그리는 값이 더 든다. 소프트웨어 렌더로 재면 `dust="high"` 붕괴는 0.8.1 의 약 1.8배, 폭발은 약 1.25배 걸린다
 - 바닥판 모서리가 산처럼 솟은 지평선으로 보이던 문제. 바닥판 바깥을 지평선까지 채운다(보이기만 하고 물리·목록·내보내기에는 안 낀다)
 - 높은 건물에 쏟은 물이 땅에 닿기 전에 사라지던 문제. 물 공간의 가로를 가장 긴 변까지 넓혔다(격자 한 칸 크기는 그대로)
 - 불꽃이 점으로 보이던 문제. 날아가는 쪽을 보는 줄기로 바꾸고 더 오래, 더 많이 튄다
