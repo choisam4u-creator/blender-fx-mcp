@@ -1,5 +1,48 @@
 # 변경 이력
 
+## 0.8.2 — 미출시 (준비 중)
+
+**English summary**
+
+Pictures that match the words: every effect was rendered in Blender 5.2.6, looked at, and fixed where the picture was wrong.
+
+*Fixes*
+- **Explosions billow.** The force field that throws the pieces also pushed the gas, so 0.3 s after the blast the smoke filled its whole domain and the rest of the shot was a flat
+  black box. Smoke now ignores that force and grows from a cluster of swelling lobes: a fireball that burns about a second and cools into grey smoke. The domain scales with `power`.
+- **Dust is a haze**, not grey marbles, and the wrecking ball is smooth dark steel. In `preview` renders dust stays faint so it does not hide the pieces.
+- **The ground reaches the horizon.** The corner of the ground plane used to show as a peaked skyline with a blue band. The far ground is scenery only: no physics, not listed, not exported.
+  A new scene's ground without a `ground` material is mid grey instead of near white, so fire, smoke and sparks stand out.
+- **Water poured on a tall building reaches the ground.** The liquid domain was narrower than the splash; it is now as wide as its longest side, at the same cell size.
+- **Sparks are streaks** that point where they fly, and **flags keep waving**: a steady wind rolled the cloth into a stiff triangle. Small flags (1 m) fly too.
+- **The ocean has no brown wedge** at the edge of the waves.
+
+*Tests and CI*
+- `tests/test_recipes_looks_right.py` measures each of these in Blender; all but the two flag sizes that already flew fail on 0.8.1.
+
+*Docs*
+- The README pictures (collapse GIF and effect sheet) are rendered again with this version.
+
+**고침**
+
+- 폭발 연기가 터지고 0.3초 만에 네모난 검은 벽이 되던 문제. 조각을 날리는 힘장(수십 톤 건물에 맞춘 세기)이 기체도 밀어 연기가 도메인을 가득 채우고
+  벽에서 잘렸다. 연기는 그 힘을 받지 않게 하고, 불덩이는 크고 작은 덩어리가 벌어지며 부풀게, 1초쯤 타다 회색 연기로 식게 했다.
+  연기가 연기에 지는 그늘을 켜 뭉게뭉게한 결이 보인다. 도메인은 `power` 에 맞춰 커진다
+- 먼지가 회색 구슬처럼 보이던 문제. 가장자리로 갈수록 사라지고 군데군데 해진 뿌연 뭉치로 바꿨다. 조각이 날아간 자리에 먼지 꼬리가 남는다. 충격체는 각진 흰 공에서 매끈한 쇠공으로
+- 바닥판 모서리가 산처럼 솟은 지평선으로 보이던 문제. 바닥판 바깥을 지평선까지 채운다(보이기만 하고 물리·목록·내보내기에는 안 낀다)
+- 높은 건물에 쏟은 물이 땅에 닿기 전에 사라지던 문제. 물 공간의 가로를 가장 긴 변까지 넓혔다(격자 한 칸 크기는 그대로)
+- 불꽃이 점으로 보이던 문제. 날아가는 쪽을 보는 줄기로 바꾸고 더 오래, 더 많이 튄다
+- 깃발이 세모로 말려 굳던 문제. 깃발 둘레에 작은 소용돌이 바람을 돌린다. 1m 안팎의 작은 깃발도 난다
+- 바다 물결 끝에 갈색 땅 같은 쐐기가 보이던 문제. 물결 골 밑으로 비치던 틈을 먼바다가 메운다
+- 바닥 재질을 안 고른 새 장면의 바닥을 거의 흰색에서 중간 회색으로. 불·연기·불꽃이 바래 보이지 않는다
+
+**시험**
+
+- 위 문제들을 블렌더에서 숫자로 재는 `tests/test_recipes_looks_right.py`. 원래도 날던 깃발 크기 둘만 빼고 0.8.1 에서 모두 실패한다
+
+**문서**
+
+- README 의 무너지는 건물 GIF 와 효과 그림 여섯 장을 이 판으로 다시 뽑음
+
 ## [0.8.1] - 2026-12-28
 
 **English summary**

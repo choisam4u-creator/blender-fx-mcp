@@ -124,6 +124,7 @@ def main():
         if g is not None:
             g.data.materials.clear()
             g.data.materials.append(ground_material(p["ground"]))
+            far_ground(g)
 
     lo, hi = world_bbox(obj)
     ensure_camera(lo, hi, reframe=True)

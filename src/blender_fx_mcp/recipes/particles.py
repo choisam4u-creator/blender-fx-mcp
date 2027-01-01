@@ -23,8 +23,10 @@ def make_bit(kind):
         bmesh.ops.create_icosphere(bm, subdivisions=1, radius=0.04)
         mat = simple_material("FX_SnowFlake", (0.95, 0.96, 1.0), roughness=0.9)
     elif kind == "sparks":
-        bmesh.ops.create_icosphere(bm, subdivisions=1, radius=0.015)
-        mat = simple_material("FX_Spark", (1.0, 0.55, 0.15), roughness=0.5, emission=(1.0, 0.45, 0.1), emission_strength=30.0)
+        # 앞이 굵고 뒤로 가늘어지는 줄기. 빠른 불꽃은 눈에도 카메라에도 점이 아니라 선으로 남는다
+        bmesh.ops.create_cone(bm, cap_ends=True, cap_tris=False, segments=6, radius1=0.004, radius2=0.018, depth=0.32,
+                              matrix=Matrix.Rotation(math.pi / 2, 4, "Y"))  # 파티클은 물체의 X 축을 날아가는 쪽으로 돌린다
+        mat = simple_material("FX_Spark", (1.0, 0.55, 0.15), roughness=0.5, emission=(1.0, 0.38, 0.07), emission_strength=40.0)
     else:
         bmesh.ops.create_icosphere(bm, subdivisions=1, radius=0.045)
         mat = simple_material("FX_Ash", (0.16, 0.15, 0.14), roughness=1.0)
@@ -70,18 +72,23 @@ def main():
 
     bm = bmesh.new()
     if kind == "sparks":
-        count = int(p.get("count") or 600)
+        count = int(p.get("count") or 900)
         bmesh.ops.create_icosphere(bm, subdivisions=1, radius=0.15)
         emitter = new_mesh_object("FX_ParticleEmitter_sparks", bm, Matrix.Translation(center if a else Vector((center.x, center.y, ground_z + size.z * 0.4))), tag="particles")
         ps.count = count
         ps.frame_start = start
-        ps.frame_end = start + 6
-        ps.lifetime = 25
-        ps.lifetime_random = 0.5
+        ps.frame_end = start + 14
+        ps.lifetime = 40
+        ps.lifetime_random = 0.7
         ps.normal_factor = 7.0
         ps.factor_random = 4.0
-        ps.effector_weights.gravity = 0.7
-        ps.size_random = 0.5
+        ps.effector_weights.gravity = 1.0
+        ps.size_random = 0.7
+        # 줄기가 날아가는 쪽을 보게 한다. 셋이 다 켜져야 한다(하나라도 빠지면 줄기가 모두 가로로 눕는다)
+        ps.use_rotations = True
+        ps.rotation_mode = "VEL"
+        ps.use_dynamic_rotation = True
+        ps.use_rotation_instance = True
     else:
         bmesh.ops.create_grid(bm, x_segments=1, y_segments=1, size=area / 2)
         top = ground_z + height

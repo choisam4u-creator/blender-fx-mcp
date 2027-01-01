@@ -121,9 +121,14 @@ def add_impactor(lo, hi, side, height_frac, frames_in, mass, aim=None):
         end = base + d * (half + radius)
 
     bm = bmesh.new()
-    bmesh.ops.create_uvsphere(bm, u_segments=16, v_segments=8, radius=radius)
+    bmesh.ops.create_uvsphere(bm, u_segments=48, v_segments=24, radius=radius)
     o = new_mesh_object("FX_Impactor", bm, Matrix.Translation(start), tag="impactor")
     bm.free()
+    for f in o.data.polygons:
+        f.use_smooth = True
+    steel = simple_material("FX_Steel", (0.10, 0.10, 0.11), roughness=0.4)  # 건물 철거용 쇠공
+    set_input(principled(steel), "Metallic", 0.8)
+    o.data.materials.append(steel)
     add_rigid_bodies([o], "ACTIVE")
     rb = o.rigid_body
     rb.collision_shape = "SPHERE"

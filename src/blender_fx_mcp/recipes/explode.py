@@ -4,6 +4,8 @@
 # PARAMS: target, at([x,y,z]), radius, power, fire, frames, burst_frame, resolution, cache_dir
 
 EXPLODE_ROLES = ("smoke_domain", "smoke_flow", "blast")
+BURST_FRAMES = 5       # 연기·불을 뿜는 길이
+FIREBALL_GROWTH = 2.4  # 뿜는 동안 덩어리가 반지름의 몇 배로 커지나
 
 
 def cleanup_explosion():
@@ -26,8 +28,8 @@ def blast_geometry(p):
     center = point(p.get("at") or [0.0, 0.0, 1.0], "at")
     radius = radius or 1.0
     ground_z = 0.0 if center.z >= 0.0 else center.z - radius
-    lo = Vector((center.x - radius * 4, center.y - radius * 4, ground_z))
-    hi = Vector((center.x + radius * 4, center.y + radius * 4, ground_z + radius * 6))
+    lo = Vector((center.x - radius * 2.5, center.y - radius * 2.5, ground_z))
+    hi = Vector((center.x + radius * 2.5, center.y + radius * 2.5, center.z + radius * 4))
     return center, radius, lo, hi, ground_z
 
 
@@ -46,7 +48,11 @@ def make_domain(center, radius, ground_z, frames, resolution, cache_dir, fire, s
     ds = mod.domain_settings
     ds.domain_type = "GAS"
     ds.resolution_max = int(resolution)
-    ds.use_adaptive_domain = True
+    # 상자를 연기에 맞춰 줄였다 키우는 기능(adaptive)은 쓰지 않는다: 빠르게 퍼지는 불덩이가 좁은 상자 벽에 눌려 네모나진다
+    ds.use_adaptive_domain = False
+    # 조각을 날리는 힘장(FX_Blast)은 기체도 민다. 수십 톤 건물에 맞춘 세기라 연기가 0.3초 만에 도메인을 가득 채우고
+    # 벽에서 잘려, 터진 뒤 내내 네모난 검은 덩어리만 보였다 → 연기는 이 힘을 받지 않는다
+    ds.effector_weights.force = 0.0
     ds.cache_type = "ALL"
     ds.cache_frame_start = 1
     ds.cache_frame_end = int(frames)
@@ -54,29 +60,51 @@ def make_domain(center, radius, ground_z, frames, resolution, cache_dir, fire, s
     ds.cache_directory = cache_dir
     ds.use_noise = True  # 불덩이가 매끈한 공으로 보이지 않게 결을 더한다
     ds.noise_scale = 2
-    ds.noise_strength = 1.5
-    ds.vorticity = 0.6
+    ds.noise_strength = 0.8
+    ds.vorticity = 0.2  # 세게 하면 결이 아니라 잔털처럼 뜯긴다
     ds.use_dissolve_smoke = True
     ds.dissolve_speed = 80  # 연기가 도메인 끝에 닿아 네모나게 잘려 보이기 전에 옅어지게
     if fire:
-        ds.flame_smoke = 1.0
+        ds.flame_smoke = 0.5
         ds.flame_max_temp = 3.0
-        ds.burning_rate = 0.6
+        ds.burning_rate = 0.25  # 불덩이가 반 초 넘게 타다가 연기로 식는다
         ds.flame_vorticity = 0.5
 
     dom.data.materials.clear()
-    dom.data.materials.append(smoke_material(fire))
+    dom.data.materials.append(smoke_material(fire, density=6.0, glow=40.0, albedo=0.3, contrast=4.0))
     return dom
 
 
+def reach_of(power):
+    """세기에 따라 불덩이가 몇 배로 퍼지나(1 이 기본). 도메인도 같은 비율로 커져야 연기가 벽에 안 잘린다."""
+    return max(0.7, min(power, 3.0) ** 0.5)
+
+
 def make_flow(center, radius, burst, power, fire):
-    """터지는 순간 몇 프레임만 연기·불을 뿜는 공."""
+    """터지는 순간 몇 프레임만 연기·불을 뿜는 덩어리. 크고 작은 공을 뭉쳐 놓고 그 덩어리째 키우며 밀어 올린다.
+    공이 바깥으로 벌어지며 뿜으므로 불덩이가 매끈한 반구가 아니라 여러 갈래로 부푼다."""
+    rng = random.Random(3)
     bm = bmesh.new()
-    bmesh.ops.create_icosphere(bm, subdivisions=2, radius=radius)
+    bmesh.ops.create_icosphere(bm, subdivisions=2, radius=radius * 0.5)
+    lobes = 16
+    for i in range(lobes):  # 황금각으로 고르게 둘러 세운다(완전히 무작위면 한쪽으로 몰려 모서리가 진다)
+        up = -0.35 + 1.3 * (i + 0.5) / lobes
+        turn = i * 2.39996 + rng.uniform(-0.3, 0.3)
+        flat = math.sqrt(max(0.0, 1.0 - up * up))
+        way = Vector((math.cos(turn) * flat, math.sin(turn) * flat, up)) * rng.uniform(0.55, 1.0)
+        bmesh.ops.create_icosphere(bm, subdivisions=2, radius=radius * rng.uniform(0.2, 0.4),
+                                   matrix=Matrix.Translation(way * radius))
     flow = new_mesh_object("FX_SmokeFlow", bm, Matrix.Translation(center), tag="smoke_flow")
     bm.free()
     flow.display_type = "WIRE"
     flow.hide_render = True
+    last = burst + BURST_FRAMES
+    grow = FIREBALL_GROWTH * reach_of(power)
+    for frame, size, rise in ((burst, 0.6, 0.0), (last, grow, radius * 0.9)):
+        flow.scale = (size, size, size)
+        flow.location = center + Vector((0.0, 0.0, rise))
+        flow.keyframe_insert("scale", frame=frame)
+        flow.keyframe_insert("location", frame=frame)
     mod = flow.modifiers.new("Fluid", "FLUID")
     mod.fluid_type = "FLOW"
     fs = mod.flow_settings
@@ -85,7 +113,7 @@ def make_flow(center, radius, burst, power, fire):
     fs.use_initial_velocity = True
     fs.velocity_normal = 3.5 * power
     fs.velocity_random = 1.2 * power
-    fs.density = 2.0
+    fs.density = 0.8
     fs.smoke_color = (0.08, 0.075, 0.07)
     fs.subframes = 2
     if fire:
@@ -96,7 +124,7 @@ def make_flow(center, radius, burst, power, fire):
     fs.use_inflow = True
     fs.keyframe_insert("use_inflow", frame=burst)
     fs.use_inflow = False
-    fs.keyframe_insert("use_inflow", frame=burst + 5)
+    fs.keyframe_insert("use_inflow", frame=last)
     return flow
 
 
@@ -158,7 +186,9 @@ def main():
     strength = power * (total_mass * 60.0 if total_mass > 0 else 40000.0)
 
     size = hi - lo
-    dom_size = max(radius * 12.0, size.z * 2.4, size.x * 3.6, size.y * 3.6)
+    dom_size = radius * 14.0 * max(1.0, reach_of(power))
+    if p.get("target"):
+        dom_size = max(dom_size, size.z * 1.8)
     dom = make_domain(center, radius, ground_z, frames, resolution, cache_dir, fire, dom_size)
     effectors = add_fluid_effectors(chunks) if p.get("smoke_collision") else 0
     make_flow(center, radius, burst, power, fire)

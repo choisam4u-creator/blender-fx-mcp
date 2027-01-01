@@ -196,7 +196,7 @@ def unhide(o):
 
 FX_CLEANUP_ROLES = (
     "chunk", "impactor", "dust", "smoke_domain", "smoke_flow", "blast", "liquid_domain", "liquid_flow",
-    "emit_domain", "emit_flow", "emit_obstacle", "particles", "wind", "turbulence", "ocean", "flag", "pole", "glue",
+    "emit_domain", "emit_flow", "emit_obstacle", "particles", "wind", "turbulence", "ocean", "flag", "pole", "flutter", "glue",
     "cell",
 )
 
@@ -308,20 +308,71 @@ def add_rigid_bodies(objs, body_type="ACTIVE"):
 
 # ---------- 먼지 파티클 ----------
 
+def puff_material(name, color, alpha, falloff=2.2):
+    """가장자리로 갈수록 사라지고 군데군데 해진 공 재질. 여럿이 겹치면 뿌연 먼지구름이 된다.
+    불투명한 공은 구슬처럼, 고르게 옅은 공은 하나씩 떨어졌을 때 비눗방울처럼 보인다 → 뭉치마다 다른 노이즈로 뜯어 놓는다."""
+    mat = simple_material(name, color, roughness=1.0, alpha=alpha)
+    nt = mat.node_tree
+    edge = nt.nodes.new("ShaderNodeLayerWeight")  # Facing: 마주 보면 0, 가장자리 1
+    edge.inputs["Blend"].default_value = 0.5
+    last = edge.outputs["Facing"]
+    for op, value in (("SUBTRACT", None), ("POWER", falloff), ("MULTIPLY", alpha)):
+        n = nt.nodes.new("ShaderNodeMath")
+        n.operation = op
+        if value is None:
+            n.inputs[0].default_value = 1.0
+            nt.links.new(last, n.inputs[1])
+        else:
+            nt.links.new(last, n.inputs[0])
+            n.inputs[1].default_value = value
+        last = n.outputs["Value"]
+    coord = nt.nodes.new("ShaderNodeTexCoord")
+    which = nt.nodes.new("ShaderNodeObjectInfo")
+    shift = nt.nodes.new("ShaderNodeMath")
+    shift.operation = "MULTIPLY"
+    shift.inputs[1].default_value = 50.0
+    place = nt.nodes.new("ShaderNodeVectorMath")
+    place.operation = "ADD"
+    noise = nt.nodes.new("ShaderNodeTexNoise")
+    noise.inputs["Scale"].default_value = 1.6
+    noise.inputs["Detail"].default_value = 3.0
+    holes = nt.nodes.new("ShaderNodeMapRange")
+    holes.inputs["From Min"].default_value = 0.38
+    holes.inputs["From Max"].default_value = 0.68
+    torn = nt.nodes.new("ShaderNodeMath")
+    torn.operation = "MULTIPLY"
+    nt.links.new(which.outputs["Random"], shift.inputs[0])
+    nt.links.new(coord.outputs["Object"], place.inputs[0])
+    nt.links.new(shift.outputs["Value"], place.inputs[1])
+    nt.links.new(place.outputs["Vector"], noise.inputs["Vector"])
+    nt.links.new(noise.outputs[0], holes.inputs["Value"])
+    nt.links.new(last, torn.inputs[0])
+    nt.links.new(holes.outputs["Result"], torn.inputs[1])
+    b = principled(mat)
+    nt.links.new(torn.outputs["Value"], b.inputs["Alpha"])
+    set_input(b, "Specular IOR Level", 0.0)
+    mat.use_backface_culling = True
+    mat.diffuse_color = (*color[:3], alpha / 8)  # 미리보기(워크벤치)는 가장자리를 못 지워 공이 통째로 겹친다 → 훨씬 옅게
+    return mat
+
+
 def ensure_dust_bit():
-    """먼지 알갱이로 쓸 작은 공. 카메라 밖(땅 밑 깊숙이) 두고 파티클이 복제해 쓴다."""
+    """먼지 한 뭉치로 쓸 뿌연 공. 카메라 밖(땅 밑 깊숙이) 두고 파티클이 복제해 쓴다."""
     o = next((x for x in bpy.data.objects if x.get(FX_TAG) == "dust"), None)
     if o is not None:
         return o
     bm = bmesh.new()
-    bmesh.ops.create_icosphere(bm, subdivisions=1, radius=1.0)
+    bmesh.ops.create_icosphere(bm, subdivisions=3, radius=1.0)
     o = new_mesh_object("FX_DustBit", bm, Matrix.Translation((0.0, 0.0, -500.0)), tag="dust")
     bm.free()
-    o.data.materials.append(simple_material("FX_Dust", (0.72, 0.70, 0.66), roughness=1.0))
+    for f in o.data.polygons:
+        f.use_smooth = True
+    o.visible_shadow = False  # 뿌연 공마다 둥근 그림자가 지면 다시 구슬로 보인다
+    o.data.materials.append(puff_material("FX_Dust", (0.72, 0.70, 0.66), alpha=0.13))
     return o
 
 
-def add_dust(chunks, per_chunk, f_impact, size_ref, gravity=0.03, drag=0.35, size_scale=0.012, lifetime=45):
+def add_dust(chunks, per_chunk, f_impact, size_ref, gravity=0.03, drag=0.35, size_scale=0.125, lifetime=55):
     """조각마다 먼지 파티클을 붙인다. 충돌 직후 잠깐 뿜어져 나와 천천히 가라앉는다."""
     if per_chunk <= 0 or not chunks:
         return 0
@@ -330,7 +381,7 @@ def add_dust(chunks, per_chunk, f_impact, size_ref, gravity=0.03, drag=0.35, siz
     ps.type = "EMITTER"
     ps.count = per_chunk
     ps.frame_start = max(1, f_impact - 2)
-    ps.frame_end = f_impact + 24
+    ps.frame_end = f_impact + 32
     ps.lifetime = lifetime
     ps.lifetime_random = 0.5
     ps.emit_from = "FACE"
@@ -345,7 +396,7 @@ def add_dust(chunks, per_chunk, f_impact, size_ref, gravity=0.03, drag=0.35, siz
     ps.render_type = "OBJECT"
     ps.instance_object = bit
     ps.particle_size = max(0.03, size_ref * size_scale)
-    ps.size_random = 0.8
+    ps.size_random = 0.7
     for i, o in enumerate(chunks):
         mod = o.modifiers.new("FX_Dust", "PARTICLE_SYSTEM")
         mod.particle_system.settings = ps
@@ -1056,6 +1107,7 @@ USER_RES_TAG = "fx_user_resolution"
 # 품질 프리셋(apply_render_quality)이 바꾸는 장면 값. (장면에서 가는 길, 속성 이름)
 RENDER_STATE_ATTRS = (
     ("eevee", "taa_render_samples"), ("eevee", "volumetric_tile_size"), ("eevee", "volumetric_samples"),
+    ("eevee", "use_volumetric_shadows"),
     ("cycles", "samples"),
     # 미리보기(워크벤치) 셰이딩: 사용자가 블렌더 화면에서 쓰는 렌더 셰이딩이라 렌더 뒤 되돌린다
     ("display.shading", "color_type"), ("display.shading", "light"), ("display.shading", "show_shadows"),
@@ -1104,8 +1156,8 @@ def apply_render_quality(quality):
         sh.light = "STUDIO"
         sh.show_shadows = True
         sh.show_cavity = True
-        # 외곽선은 조각 경계를 보여 주지만, 작은 파티클(눈·비)은 검은 점으로 만든다
-        sh.show_object_outline = not any(o.particle_systems for o in bpy.data.objects if o.get(FX_TAG) == "particles")
+        # 외곽선은 조각 경계를 보여 주지만, 작은 파티클(눈·비)은 검은 점으로, 먼지는 비눗방울로 만든다
+        sh.show_object_outline = not any(o.particle_systems for o in bpy.data.objects if o.get(FX_TAG) in ("particles", "chunk"))
         return engine
     fast = quality == "smoke"
     user_samples = not fast and bool(sc.get(USER_SAMPLES_TAG))
@@ -1114,7 +1166,8 @@ def apply_render_quality(quality):
         if not user_samples:
             sc.eevee.taa_render_samples = 16 if fast else 32
         # 볼륨을 깊이로 자르는 칸이 성기면 벽에 붙은 얇은 불·연기가 칸 사이로 빠져 정면이 비고 비스듬한 벽에 줄무늬가 생긴다
-        for attr, val in (("volumetric_tile_size", "4"), ("volumetric_samples", 128)):
+        # 연기가 연기에 지는 그늘을 켜야 뭉게뭉게한 결이 보인다(끄면 어느 쪽에서 빛이 오든 한 가지 색 덩어리다)
+        for attr, val in (("volumetric_tile_size", "4"), ("volumetric_samples", 128), ("use_volumetric_shadows", True)):
             try:
                 setattr(sc.eevee, attr, val)
             except Exception:
@@ -1218,8 +1271,8 @@ def simple_material(name, color, roughness=0.6, alpha=1.0, emission=None, emissi
 FLAME_COLORS = ((0.0, (1.0, 0.14, 0.0)), (0.35, (1.0, 0.24, 0.01)), (0.7, (1.0, 0.42, 0.04)), (1.0, (1.0, 0.65, 0.20)))
 
 
-def smoke_material(fire=True, name="FX_Smoke", density=6.0, glow=40.0):
-    """볼륨 재질: 연기 + (불이면) 시뮬레이션의 flame 값으로 내는 빛(세기 glow).
+def smoke_material(fire=True, name="FX_Smoke", density=6.0, glow=40.0, albedo=0.09, contrast=3.0):
+    """볼륨 재질: 연기(불이면 밝기 albedo) + 시뮬레이션의 flame 값으로 내는 빛(세기 glow, 결의 대비 contrast).
     전에는 온도(Blackbody)로 빛을 냈는데, 값이 불 전체에 고르게 걸려 불이 납작한 주황 덩어리로 보였다."""
     mat = bpy.data.materials.get(name) or bpy.data.materials.new(name)
     mat.use_nodes = True
@@ -1230,7 +1283,7 @@ def smoke_material(fire=True, name="FX_Smoke", density=6.0, glow=40.0):
     vol = nt.nodes.new("ShaderNodeVolumePrincipled")
     nt.links.new(vol.outputs["Volume"], out.inputs["Volume"])
     vol.inputs["Density"].default_value = density
-    vol.inputs["Color"].default_value = (0.09, 0.085, 0.08, 1.0) if fire else (0.45, 0.45, 0.46, 1.0)
+    vol.inputs["Color"].default_value = (albedo, albedo * 0.95, albedo * 0.9, 1.0) if fire else (0.45, 0.45, 0.46, 1.0)
     if fire:
         flame = nt.nodes.new("ShaderNodeAttribute")
         flame.attribute_name = "flame"
@@ -1241,10 +1294,10 @@ def smoke_material(fire=True, name="FX_Smoke", density=6.0, glow=40.0):
         for stop, (pos, color) in zip(stops, FLAME_COLORS, strict=True):
             stop.position = pos
             stop.color = (*color, 1.0)
-        # 세제곱: 불 속과 가장자리의 밝기 차이를 키워 불길의 결이 보이게 한다
+        # 거듭제곱: 불 속과 가장자리의 밝기 차이를 키워 불길의 결이 보이게 한다
         power = nt.nodes.new("ShaderNodeMath")
         power.operation = "POWER"
-        power.inputs[1].default_value = 3.0
+        power.inputs[1].default_value = contrast
         gain = nt.nodes.new("ShaderNodeMath")
         gain.operation = "MULTIPLY"
         gain.inputs[1].default_value = glow
@@ -1253,6 +1306,14 @@ def smoke_material(fire=True, name="FX_Smoke", density=6.0, glow=40.0):
         nt.links.new(power.outputs["Value"], gain.inputs[0])
         nt.links.new(ramp.outputs["Color"], vol.inputs["Emission Color"])
         nt.links.new(gain.outputs["Value"], vol.inputs["Emission Strength"])
+        if albedo > 0.1:
+            # 밝은 연기가 불 속에도 섞이면 하늘빛을 퍼뜨려 불이 살구색으로 바랜다 → 타는 곳은 그을음처럼 어둡게
+            soot = nt.nodes.new("ShaderNodeValToRGB")
+            soot.color_ramp.elements[0].color = vol.inputs["Color"].default_value
+            soot.color_ramp.elements[1].position = 0.3
+            soot.color_ramp.elements[1].color = (0.02, 0.018, 0.016, 1.0)
+            nt.links.new(flame.outputs["Fac"], soot.inputs["Fac"])
+            nt.links.new(soot.outputs["Color"], vol.inputs["Color"])
     return mat
 
 
@@ -1435,9 +1496,9 @@ def ensure_ground(z=0.0, half_size=240.0):
     g = next((o for o in bpy.data.objects if o.get(FX_TAG) == "ground"), None)
     # 바다가 있으면 바다가 바닥이다 (같은 높이의 평면은 파도를 뚫고 나온다)
     if any(o.get(FX_TAG) == "ocean" for o in bpy.data.objects):
-        if g is not None:
-            g.hide_render = True
-            g.hide_viewport = True
+        for o in [x for x in bpy.data.objects if x.get(FX_TAG) in ("ground", "ground_far")]:
+            o.hide_render = True
+            o.hide_viewport = True
         return g
     if g is None:
         bm = bmesh.new()
@@ -1446,12 +1507,43 @@ def ensure_ground(z=0.0, half_size=240.0):
         bmesh.ops.create_grid(bm, x_segments=cells, y_segments=cells, size=half_size)
         g = new_mesh_object("FX_Ground", bm, Matrix.Translation((0.0, 0.0, z)), tag="ground")
         bm.free()
+        # 재질이 없으면 블렌더 기본 밝은 회색이라 눈밭처럼 하얗게 떠서 불·연기·불꽃이 바래 보인다
+        g.data.materials.append(simple_material("FX_GroundPlain", (0.26, 0.26, 0.27), roughness=0.95))
     else:
         g.location.z = z
     add_rigid_bodies([g], "PASSIVE")
     g.rigid_body.collision_shape = "MESH"
     g.rigid_body.friction = 0.9
+    far_ground(g)
     return g
+
+
+HORIZON_M = 8000.0  # 사람 눈높이에서 이 거리의 바닥 끝은 지평선과 1픽셀도 안 벌어진다
+
+
+def far_ground(g):
+    """바닥판 바깥을 지평선까지 채우는 테두리. 없으면 바닥판 모서리가 산처럼 솟은 지평선과 푸른 띠로 보인다.
+    부딪히는 면은 아니고(물리는 바닥판만) 재질·높이·숨김은 늘 바닥판을 따른다."""
+    view_layer_update()
+    o = next((x for x in bpy.data.objects if x.get(FX_TAG) == "ground_far"), None)
+    if o is not None:
+        remove_object(o)
+    lo, hi = world_bbox(g)
+    c = (lo + hi) / 2
+    inner = min(hi.x - lo.x, hi.y - lo.y) / 2 * 0.98
+    bm = bmesh.new()
+    rings = [[bm.verts.new((sx * r, sy * r, 0.0)) for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+             for r in (inner, max(HORIZON_M, inner * 2))]
+    for i in range(4):
+        j = (i + 1) % 4
+        bm.faces.new((rings[1][i], rings[1][j], rings[0][j], rings[0][i]))
+    o = new_mesh_object("FX_GroundFar", bm, Matrix.Translation((c.x, c.y, lo.z - 0.02)), tag="ground_far")
+    bm.free()
+    o[FX_FAR] = True
+    for m in g.data.materials:
+        o.data.materials.append(m)
+    o.hide_render, o.hide_viewport = g.hide_render, g.hide_viewport
+    return o
 
 
 def frame_camera(cam, lo, hi):
@@ -1463,7 +1555,7 @@ def frame_camera(cam, lo, hi):
     aim = Vector((center.x, center.y, lo.z + (hi.z - lo.z) * 0.4))
     cam.rotation_euler = (aim - cam.location).to_track_quat("-Z", "Y").to_euler()
     cam.data.lens = 35
-    cam.data.clip_end = max(1000.0, distance * 4.0)
+    cam.data.clip_end = max(HORIZON_M * 1.5, distance * 4.0)  # 지평선까지 깔린 바닥이 잘리지 않게
     cam["fx_auto_view"] = [*cam.location, *cam.rotation_euler, cam.data.lens]
 
 

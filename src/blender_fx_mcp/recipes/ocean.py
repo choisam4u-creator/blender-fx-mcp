@@ -9,17 +9,23 @@ def sea_material():
     return mat
 
 
-def far_sea(size, z, mat):
-    """바다 조각 바깥을 수평선까지 채우는 잔잔한 테두리. 없으면 바다가 허공에 뜬 네모판으로 보인다."""
+def far_sea(size, z, mat, trough):
+    """바다 조각 바깥을 수평선까지 채우는 잔잔한 테두리. 없으면 바다가 허공에 뜬 네모판으로 보인다.
+    조각 가장자리의 골은 잔잔한 수면보다 낮다. 테두리가 평평하면 그 밑 틈으로 바다 아래 하늘(해 질 녘엔 갈색)이 비치므로,
+    안쪽을 골 깊이 trough 만큼 낮추고 바깥으로 완만하게 올린다."""
     inner, outer = size * 0.49, max(2000.0, size * 20.0)
     bm = bmesh.new()
-    rings = [[bm.verts.new((sx * r, sy * r, 0.0)) for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))] for r in (inner, outer)]
-    for i in range(4):
-        j = (i + 1) % 4
-        bm.faces.new((rings[1][i], rings[1][j], rings[0][j], rings[0][i]))
+    rings = [[bm.verts.new((sx * r, sy * r, depth)) for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+             for r, depth in ((inner, -trough), (size * 1.5, 0.0), (outer, 0.0))]
+    for low, high in ((0, 1), (1, 2)):
+        for i in range(4):
+            j = (i + 1) % 4
+            bm.faces.new((rings[high][i], rings[high][j], rings[low][j], rings[low][i]))
     o = new_mesh_object("FX_OceanFar", bm, Matrix.Translation((0.0, 0.0, z - 0.1)), tag="ocean")
     bm.free()
     o[FX_FAR] = True
+    for f in o.data.polygons:
+        f.use_smooth = True
     o.data.materials.append(mat)
     return o
 
@@ -51,7 +57,7 @@ def main():
     set_frame_end(frames)
     # 바닥 평면이 있으면 숨긴다 (바다가 바닥)
     for o in bpy.data.objects:
-        if o.get(FX_TAG) == "ground":
+        if o.get(FX_TAG) in ("ground", "ground_far"):
             o.hide_render = True
             o.hide_viewport = True
 
@@ -90,7 +96,7 @@ def main():
     add_smooth_shading(ocean)
     sea = sea_material()
     ocean.data.materials.append(sea)
-    far_sea(size, z, sea)
+    far_sea(size, z, sea, trough=wave_scale * 1.2)
 
     half = size * 0.25
     alone = scene().camera is None

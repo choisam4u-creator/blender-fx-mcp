@@ -25,7 +25,7 @@ ffmpeg -i fx.mp4 -vf "fps=12,scale=720:-1:flags=lanczos,split[a][b];[a]palettege
 
 | 그림 | AI에게 하는 말 | 호출되는 도구(인자) | 프레임 |
 |---|---|---|---|
-| 폭발 | "낮에 건물을 안에서 터뜨려" | `make_demo_building(style="windows", ground="asphalt")` → `set_look(preset="day", sky="procedural")` → `explode(target="Building", frames=60, resolution=64)` | 20 |
+| 폭발 | "낮에 건물을 안에서 터뜨려" | `make_demo_building(style="windows", ground="asphalt")` → `set_look(preset="day", sky="procedural")` → `explode(target="Building", frames=60, resolution=64)` | 26 |
 | 불 | "노을에 2층 건물에 불 질러" | `make_demo_building(floors=2, style="windows", ground="asphalt")` → `set_look(preset="sunset", sky="procedural")` → `fire(target="Building", frames=48, resolution=64)` | 44 |
 | 바다 | "노을 지는 바다" | `ocean(frames=24)` → `set_look(preset="sunset", sky="procedural")` | 24 |
 | 물 | "왼쪽에서 물대포를 쏴" | `make_demo_building(style="windows", ground="concrete")` → `set_look(preset="day", sky="procedural")` → `water(mode="stream", at=[-6, 0, 5], size=0.5, direction_deg=90, pitch_deg=-10, speed=9, duration=30, frames=34, resolution=96)` | 30 |
