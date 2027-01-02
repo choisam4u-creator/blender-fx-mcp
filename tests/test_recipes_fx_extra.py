@@ -77,7 +77,7 @@ def test_particles_ocean_flag(tmp_path):
     ocean, snow, sparks, flag, render = results
     assert ocean["frames"] == 24
     assert snow["kind"] == "snow" and snow["count"] > 0
-    assert sparks["count"] == 600 and sparks["frames"] == [3, 9]
+    assert sparks["count"] == 900 and sparks["frames"] == [3, 17]
     assert flag["pinned"] > 0 and flag["tip_moved_m"] > 0.05, flag
     assert _differ(*render["paths"])
 

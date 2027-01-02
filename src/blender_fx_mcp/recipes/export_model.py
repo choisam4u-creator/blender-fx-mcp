@@ -17,7 +17,7 @@ def main():
     if names:
         objs = [get_target(n) for n in names]
     else:
-        skip = ("dust", "smoke_flow", "liquid_flow", "emit_flow", "blast", "wind", "turbulence", "cell", "glue")
+        skip = ("dust", "smoke_flow", "liquid_flow", "emit_flow", "blast", "wind", "turbulence", "flutter", "cell", "glue", "ground_far")
         objs = [o for o in bpy.data.objects if o.type in ("MESH", "CAMERA", "LIGHT", "EMPTY")
                 and not o.hide_render and o.get(FX_TAG) not in skip]
         if ext == ".abc":  # 알렘빅은 물 표면(도메인)도 함께 내보낸다

@@ -171,6 +171,14 @@ def main():
         hi += Vector((pad, pad, pad))
         lo.z = min(lo.z, ob_lo.z)
         ground_z = lo.z
+        if mode != "pool":
+            # 격자 한 칸은 가장 긴 변으로 정해지므로 짧은 가로변은 그 길이까지 공짜로 늘릴 수 있다. 좁게 두면 높은 건물에서
+            # 튄 물이 땅에 닿기 전에 안 보이는 벽에서 사라진다. 도메인은 늘 정육면체보다 길쭉하지 않게 한다
+            side = max(hi - lo)
+            for i in (0, 1):
+                grow = max(0.0, side - (hi[i] - lo[i])) / 2
+                lo[i] -= grow
+                hi[i] += grow
         if fixed is not None:
             c, dsz = fixed
             lo = Vector((c.x - dsz / 2, c.y - dsz / 2, c.z))

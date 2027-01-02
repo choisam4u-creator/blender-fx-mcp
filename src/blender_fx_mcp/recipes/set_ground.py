@@ -29,6 +29,7 @@ def main():
     g.data.materials.clear()
     g.data.materials.append(mat)
     g["fx_ground_material"] = kind
+    far_ground(g)
     view_layer_update()
     return dict(material=kind, size_m=round(g.dimensions.x, 1), z=round(g.location.z, 2))
 

@@ -5,6 +5,24 @@
 PRE_ROLL = 30  # 1프레임 앞에서 미리 계산하는 프레임 수
 
 
+def add_flutter(center, width, strength, frames):
+    """깃발 둘레의 소용돌이 바람. 한 방향 바람만 불면 천은 금세 팽팽하게 굳어 매 프레임 같은 모양이 된다.
+    소용돌이 무늬는 힘장 자리에 붙어 있어서, 힘장을 깃발 둘레로 돌려야 물결이 천을 타고 흐른다. 깃발 가까이에만 미친다."""
+    e = make_force_field("FX_Flutter", "flutter", "TURBULENCE", center)
+    e.field.strength = strength
+    e.field.size = width * 0.5
+    e.field.flow = 0.0
+    orbit = width * 1.5
+    e.field.use_max_distance = True
+    e.field.distance_max = orbit + width * 1.5
+    fps = scene().render.fps
+    for f in range(1 - PRE_ROLL, frames + 7, 6):
+        turn = f / fps * 4.0 / orbit  # 초속 4m
+        e.location = center + Vector((math.cos(turn), 0.0, math.sin(turn))) * orbit
+        e.keyframe_insert("location", frame=f)
+    return e
+
+
 def main():
     p = PARAMS
     # 인자를 모두 읽은 뒤에 옛 깃발을 지운다(잘못된 값이면 옛 깃발이 그대로 남게)
@@ -15,7 +33,7 @@ def main():
     wind_strength = float(p.get("wind_strength", 6.0))
     frames = max(12, int(p.get("frames") or min(scene().frame_end, 96)))
     for o in list(bpy.data.objects):
-        if o.get(FX_TAG) in ("flag", "pole"):
+        if o.get(FX_TAG) in ("flag", "pole", "flutter"):
             remove_object(o)
     sc = scene()
     set_frame_end(frames)
@@ -50,15 +68,17 @@ def main():
     s = mod.settings
     s.vertex_group_mass = "FX_Pin"
     s.quality = 8
-    s.mass = 0.3
+    s.mass = 0.3 * max(0.05, min(1.0, width * height / 6.0))  # 정점 하나의 무게. 작은 깃발은 바람 받는 넓이도 작아 그만큼 가벼워야 난다
     s.tension_stiffness = 15.0
     s.compression_stiffness = 15.0
     s.shear_stiffness = 5.0
-    s.bending_stiffness = 0.5
+    s.bending_stiffness = 0.1
     s.air_damping = 1.0
     # 천은 힘장에 아주 둔하다. 그대로 두면 바람 6 으로도 중력을 못 이겨 깃발이 깃대에 늘어져 접힌다.
     # 힘장이 아니라 천 쪽 감도를 올려서, 바람 도구(wind)로 만든 바람에도 똑같이 펄럭이고 파티클·연기는 영향을 안 받게 한다
     s.effector_weights.wind = 160.0
+    s.effector_weights.turbulence = 200.0
+    s.effector_weights.gravity = 0.3  # 제 무게를 다 받으면 바람이 불어도 윗귀가 처지며 세모로 말린다
     # 1프레임부터 이미 펄럭이고 있게 조금 앞에서 계산을 시작한다
     mod.point_cache.frame_start = 1 - PRE_ROLL
     mod.point_cache.frame_end = frames
@@ -73,6 +93,8 @@ def main():
             wind.keyframe_insert("rotation_euler", frame=f)
         wind.field.noise = 0.5
         wind.field.flow = 0.3
+
+    add_flutter(Vector((at.x + width / 2, at.y, top - height / 2)), width, wind_strength * 2.0, frames)
 
     ensure_ground(at.z)
     ensure_camera(Vector((at.x - 1.0, at.y - 1.0, at.z)), Vector((at.x + width + 1.0, at.y + 1.0, top + 0.5)))

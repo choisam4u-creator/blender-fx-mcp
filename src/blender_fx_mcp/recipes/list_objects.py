@@ -10,7 +10,7 @@ def main():
         if role == "chunk":
             chunk_count += 1
             continue
-        if role == "dust":  # 먼지 알갱이 원본은 내부용
+        if role in ("dust", "ground_far"):  # 먼지 알갱이 원본과 지평선용 바닥 테두리는 내부용
             continue
         lo, hi = world_bbox(o)
         s = hi - lo
