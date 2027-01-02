@@ -1,6 +1,6 @@
 # 변경 이력
 
-## 0.8.2 — 미출시 (준비 중)
+## [0.8.2] - 2027-01-02
 
 **English summary**
 
@@ -18,7 +18,7 @@ Pictures that match the words: every effect was rendered in Blender 5.2.6, looke
 - **The ocean has no brown wedge** at the edge of the waves.
 
 *Tests and CI*
-- `tests/test_recipes_looks_right.py` measures each of these in Blender; all but the two flag sizes that already flew fail on 0.8.1.
+- `tests/test_recipes_looks_right.py` measures each of these in Blender; all but the two flag sizes that already flew fail on 0.8.1. It also checks explosions 8 m and 20 m up.
 
 *Docs*
 - The README pictures (collapse GIF and effect sheet) are rendered again with this version.
@@ -39,7 +39,7 @@ Pictures that match the words: every effect was rendered in Blender 5.2.6, looke
 
 **시험**
 
-- 위 문제들을 블렌더에서 숫자로 재는 `tests/test_recipes_looks_right.py`. 원래도 날던 깃발 크기 둘만 빼고 0.8.1 에서 모두 실패한다
+- 위 문제들을 블렌더에서 숫자로 재는 `tests/test_recipes_looks_right.py`. 원래도 날던 깃발 크기 둘만 빼고 0.8.1 에서 모두 실패한다. 8 m·20 m 위에서 터지는 폭발도 본다
 
 **문서**
 
